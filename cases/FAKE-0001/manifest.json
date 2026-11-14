@@ -1,0 +1,32 @@
+{
+    "reference":  "FAKE-0001",
+    "variant":  "complete",
+    "category":  "inheritance-fake",
+    "documents":  [
+                      {
+                          "pages":  [
+                                        {
+                                            "number":  1,
+                                            "sha256":  "e1a006b666db0e3a6590737c7c2c766faf886440cf5bdc6c36368d3f5f88e24e",
+                                            "file":  "death-record.png"
+                                        }
+                                    ],
+                          "is_fake":  true,
+                          "id":  "FAKE-0001-death-record",
+                          "kind":  "death-record"
+                      },
+                      {
+                          "pages":  [
+                                        {
+                                            "number":  1,
+                                            "sha256":  "673c64890c56794cceb3a7be5826d1d493deb051d27687a0978af225e6564a39",
+                                            "file":  "family-record.png"
+                                        }
+                                    ],
+                          "is_fake":  true,
+                          "id":  "FAKE-0001-family-record",
+                          "kind":  "family-record"
+                      }
+                  ],
+    "is_fake":  true
+}

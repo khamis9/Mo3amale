@@ -1,0 +1,17 @@
+{
+  "key": "inheritance-fake",
+  "version": "prototype-1",
+  "test_only": true,
+  "legal_requirements_confirmed": false,
+  "display_name": { "en": "FAKE inheritance extraction prototype", "ar": "نموذج تجريبي وهمي" },
+  "authority": null,
+  "required_documents": ["death-record", "family-record"],
+  "fields": [
+    { "key": "deceased_name", "label": "Deceased person's name", "sources": ["death-record", "family-record"], "required": true, "format": "text" },
+    { "key": "death_date", "label": "Date of death as YYYY-MM-DD", "sources": ["death-record"], "required": true, "format": "date" },
+    { "key": "registry_id", "label": "Civil registry identifier, including FAKE prefix", "sources": ["death-record", "family-record"], "required": true, "format": "text" },
+    { "key": "applicant_name", "label": "Applicant's stated name", "sources": ["family-record"], "required": true, "format": "text" }
+  ],
+  "fee_rules": { "source": null, "items": [] },
+  "notes": "FAKE evaluation schema only. These document kinds and required flags are prototype checks, not verified legal requirements. No legal entitlement or inheritance share is determined."
+}
