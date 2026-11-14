@@ -73,7 +73,7 @@ test("a provider that stops early still reports its billed usage, then fails wit
 });
 
 test("modelLabel lists distinct provider:model pairs", () => {
-  assert.equal(setup().client.modelLabel(), "fake:m-classify,fake:m-read");
+  assert.equal(setup().client.modelLabel(), "fake:m-classify,fake:m-extract,fake:m-read");
 });
 
 test("supports() reflects the task's provider mime types", () => {

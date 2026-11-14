@@ -59,7 +59,7 @@ test("one run row is written with summed usage", async () => {
   assert.ok(r.ok);
   assert.deepEqual({ in: r.value.usage.tokensIn, out: r.value.usage.tokensOut }, { in: 30, out: 15 });
   assert.equal(store.runs.length, 1);
-  assert.equal(store.runs[0].modelLabel, "fake:m-classify,fake:m-read");
+  assert.equal(store.runs[0].modelLabel, "fake:m-classify,fake:m-extract,fake:m-read");
   const totals = store.runs[0].totals as { tokensIn: number; tokensOut: number; costUsd: number; minutes: number };
   assert.equal(totals.tokensIn, 30);
   assert.equal(totals.tokensOut, 15);

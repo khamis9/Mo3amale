@@ -13,6 +13,7 @@ const basePipeline = () => ({
     tasks: {
       read: { provider: "fake", model: "m1", max_output_tokens: 100 },
       classify: { provider: "fake", model: "m1", max_output_tokens: 100 },
+      extract: { provider: "fake", model: "m1", max_output_tokens: 100 },
     },
     pricing: { m1: { input_per_mtok_usd: 1, output_per_mtok_usd: 2 } },
   },
@@ -105,4 +106,33 @@ test("does not load mo3amle.example.json", async () => {
   const r = await loadConfig(dir);
   assert.ok(r.ok, r.ok ? "" : r.error);
   assert.equal("example" in r.value.categories, false);
+});
+
+const field = (key: string, sources: string[]) => ({ key, label: `${key} label`, sources, required: true, format: "text" });
+const withFields = (key: string, fields: unknown[]) => {
+  const c = baseCategory(key);
+  return { ...c, output_form: { ...c.output_form, fields } };
+};
+
+test("fails when the extract task is missing", async () => {
+  const p = basePipeline();
+  const { read, classify } = p.llm.tasks;
+  await expectFail(await fixture({ ...p, llm: { ...p.llm, tasks: { read, classify } } }, both()), /extract/);
+});
+
+test("a field lists every document kind it is read from", async () => {
+  const alpha = withFields("alpha", [field("deceased_name", ["death-record", "family-record"])]);
+  const r = await loadConfig(await fixture(basePipeline(), { alpha, beta: baseCategory("beta") }));
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.value.categories.alpha.output_form.fields[0].sources, ["death-record", "family-record"]);
+});
+
+test("fails when a field has no sources", async () => {
+  const alpha = withFields("alpha", [field("deceased_name", [])]);
+  await expectFail(await fixture(basePipeline(), { alpha, beta: baseCategory("beta") }), /sources/);
+});
+
+test("fails when two fields share a key", async () => {
+  const alpha = withFields("alpha", [field("name", ["a"]), field("name", ["b"])]);
+  await expectFail(await fixture(basePipeline(), { alpha, beta: baseCategory("beta") }), /unique/);
 });

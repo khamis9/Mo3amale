@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 
-export const LLM_TASKS = ["read", "classify"] as const;
+export const LLM_TASKS = ["read", "classify", "extract"] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 
 /** The classifier's answer when no configured category clearly fits. */
@@ -39,7 +39,7 @@ export const PipelineConfigSchema = z
     classification: z.object({ min_confidence: z.number().min(0).max(1) }).strict(),
     llm: z
       .object({
-        tasks: z.object({ read: taskModel, classify: taskModel }).strict(),
+        tasks: z.object({ read: taskModel, classify: taskModel, extract: taskModel }).strict(),
         pricing: z.record(z.string(), modelPrice),
       })
       .strict(),
@@ -84,17 +84,20 @@ export const Mo3amleConfigSchema = z
     output_form: z
       .object({
         form_name: z.string().nullable(),
-        fields: z.array(
-          z
-            .object({
-              key: z.string().min(1),
-              label: z.string().min(1),
-              source: z.string().min(1),
-              required: z.boolean(),
-              format: z.enum(["text", "date", "id_number", "amount"]),
-            })
-            .strict(),
-        ),
+        fields: z
+          .array(
+            z
+              .object({
+                key: z.string().regex(/^[a-z][a-z0-9_]*$/, "must be snake_case"),
+                label: z.string().min(1),
+                // Document kinds this field is read from. More than one lets checks compare documents.
+                sources: z.array(z.string().min(1)).min(1),
+                required: z.boolean(),
+                format: z.enum(["text", "date", "id_number", "amount"]),
+              })
+              .strict(),
+          )
+          .refine((fs) => new Set(fs.map((f) => f.key)).size === fs.length, "field keys must be unique"),
       })
       .strict(),
   })
