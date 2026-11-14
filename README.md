@@ -49,7 +49,7 @@ category-specific is data in `config/`.
 
 ```
 read ──► classify ──► extract ──► check ──► investigate ──► brief ──► draft
-real      real         real        real      stub            real      stub
+real      real         real        real      stub            real      real
 ```
 
 - **read**: one model call per document: kind, language, issue date, summary.
@@ -63,6 +63,9 @@ real      real         real        real      stub            real      stub
 - **brief**: built by code from the checks (no model call): facts citing the document pages that
   showed them, one issue per failed check, and a rule only when the playbook's `legal_basis` links
   the check to a reviewed article in `config/legal-library.json` (empty until the lawyer supplies texts).
+- **draft**: one client request from the playbook's template (`config/templates/`), listing what the
+  client must supply, worded from playbook labels only. When the checks are decisive, the pipeline files
+  it as a **pending** `send_message` approval (`request_approval`); nothing is ever sent without a human.
 - **stubs** return `status: "stub"`, are tagged `TODO(_tag)` (`git grep "TODO(_"`), and can never
   mark a case verified or READY.
 - Every run writes one `runs` row (model, tokens, cost, minutes) and one `stage_results` row per stage.
@@ -87,4 +90,5 @@ Edit `llm.tasks` (and `llm.pricing`) in `config/pipeline.json`. A new provider i
 - All cases, documents and people are synthetic and labeled FAKE.
 - Five categories exist as stubs. Only `inheritance_deed` lists documents and fields, and those are
   FAKE prototype data, not confirmed legal requirements.
-- Investigation and drafts are still stubs. The legal library is empty, so briefs carry no rules yet.
+- Investigation is still a stub, and nothing sends approved messages yet. The legal library is empty,
+  so briefs carry no rules yet.

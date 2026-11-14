@@ -6,9 +6,9 @@ import { UNKNOWN_CATEGORY, type LoadedConfig } from "../config/schema.ts";
 import { createLlmClient } from "../llm/client.ts";
 import type { LlmProvider } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
-import { toBriefRecord } from "./brief-record.ts";
 import { decideOutcome, type Outcome } from "./outcome.ts";
 import { runStatusFor, usageStatusFor } from "./run-status.ts";
+import { storeStageEffects } from "./stage-effects.ts";
 import { classifyStage } from "./stages/classify.ts";
 import { readStage } from "./stages/read.ts";
 import { extractStage } from "./stages/extract.ts";
@@ -155,12 +155,8 @@ async function execute(a: ExecuteArgs): Promise<Result<PipelineSummary>> {
     });
     if (!saved.ok) return saved;
 
-    if (stage.name === "brief") {
-      const record = toBriefRecord((state.results as StageResults).brief!.data, () => crypto.randomUUID());
-      if (!record.ok) return record;
-      const stored = await store.saveBrief(caseId, runId, record.value);
-      if (!stored.ok) return stored;
-    }
+    const effects = await storeStageEffects(stage.name, state.results as StageResults, { caseId, runId }, store);
+    if (!effects.ok) return effects;
     progress.stage = null;
 
     if (stage.name === "classify") {

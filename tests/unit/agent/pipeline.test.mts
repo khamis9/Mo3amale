@@ -303,3 +303,54 @@ test("a failed run is 'failed' with its error; a call with no token counts makes
   assert.equal(closed(store).usageStatus, "unknown");
   assert.match(String(closed(store).result.error), /timeout/);
 });
+
+/** An alpha playbook needing a death record and a name, with a client request template. */
+function draftingSetup(playbookStatus: "stub" | "active", name: string | null) {
+  const config = fakeConfig();
+  const alpha = config.categories.alpha;
+  alpha.status = playbookStatus;
+  alpha.required_documents = [{ kind: "death-record", label: "Death record", original_required: null, copies: null, conditions: null }];
+  alpha.output_form.fields = [{ key: "name", label: "Name", sources: ["death-record"], required: true, format: "text" }];
+  alpha.drafts = { client_request: "client_request.en" };
+  config.templates = {
+    "client_request.en": { id: "client_request.en", kind: "client_request", language: "en", subject: "File {{reference}}", body: "Dear {{client_name}}:\n{{items}}" },
+  };
+  const obs = name === null ? { value: null, page: null, quote: null } : { value: name, page: 1, quote: name };
+  const respond = (req: LlmRequest) =>
+    req.task === "read" ? READ : req.task === "extract" ? JSON.stringify({ fields: { name: obs } }) : classifyAs("alpha");
+  const documents = [doc("d1", { kind: "death-record" })];
+  const store = createMemoryStore({
+    case: fakeCase({ status: "QUEUED", summary: "FAKE note", clientName: "FAKE Client" }),
+    documents,
+    files: { [documents[0].storagePath as string]: new Uint8Array([1]) },
+  });
+  const run = () => runPipeline("case-1", { config, providers: [createFakeProvider((_m, req) => respond(req))], store });
+  return { store, run };
+}
+
+test("a decisive client request is filed as one pending send_message approval with the exact message", async () => {
+  const { store, run } = draftingSetup("active", null);
+  const r = await run();
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(store.approvals.length, 1);
+  const a = store.approvals[0];
+  assert.deepEqual([a.action, a.status], ["send_message", "pending"]);
+  assert.equal((a.payload as { body: string }).body, "Dear FAKE Client:\n- A clear copy of a document showing the name");
+  assert.equal("runId" in (a.payload as object) || "run_id" in (a.payload as object), false, "payload is run-independent");
+});
+
+test("re-running the case does not file the same request twice", async () => {
+  const { store, run } = draftingSetup("active", null);
+  assert.ok((await run()).ok);
+  assert.ok((await run()).ok);
+  assert.equal(store.approvals.length, 1);
+});
+
+test("an unconfirmed playbook files no approval; a READY case has nothing to send", async () => {
+  const stub = draftingSetup("stub", null);
+  assert.ok((await stub.run()).ok);
+  assert.equal(stub.store.approvals.length, 0);
+  const ready = draftingSetup("active", "FAKE Marie");
+  assert.ok((await ready.run()).ok);
+  assert.equal(ready.store.approvals.length, 0);
+});

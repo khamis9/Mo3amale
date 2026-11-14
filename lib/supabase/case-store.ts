@@ -113,6 +113,17 @@ export function createSupabaseCaseStore(): CaseStore {
       return res.error ? fail(res.error.message) : ok(res.data as string);
     },
 
+    async requestApproval(caseId, request) {
+      // Inserts a pending approval only; the approvals_guard trigger keeps the rest of the lock.
+      const res = await db.rpc("request_approval", {
+        p_case_id: caseId,
+        p_action: request.action,
+        p_summary: request.summary,
+        p_payload: request.payload,
+      });
+      return res.error ? fail(res.error.message) : ok(res.data as string);
+    },
+
     async audit(caseId, eventType, detail) {
       return err((await db.from("audit_events").insert({ case_id: caseId, event_type: eventType, detail })).error);
     },
