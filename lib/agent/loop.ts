@@ -136,7 +136,7 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
             answer: summary.value.answer,
             citations: { total: summary.value.citations.length, verified: summary.value.citations.filter((c) => c.verified).length },
           }
-        : { kind: "ask", request: task, error: summary.error },
+        : { kind: "ask", request: task, error: summary.error, steps: steps.map((s) => ({ tool: s.tool, ok: s.result.ok })) },
     }),
   );
   if (!finished.ok) {

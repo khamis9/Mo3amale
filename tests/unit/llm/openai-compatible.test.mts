@@ -4,6 +4,7 @@ import {
   buildChatBody,
   MAX_RATE_LIMIT_RETRIES,
   parseCompletion,
+  parseDuration,
   postChat,
   retryAfterMs,
   type ChatEndpoint,
@@ -110,6 +111,42 @@ test("no API key: no Authorization header (a local model)", async () => {
   }) as unknown as typeof fetch;
   await postChat({ ...endpoint, apiKey: null }, call, req(), { fetcher });
   assert.equal(headers.Authorization, undefined);
+});
+
+test("parseDuration reads Groq's reset headers", () => {
+  assert.equal(parseDuration("46.177s"), 46177);
+  assert.equal(parseDuration("1m2.5s"), 62500);
+  assert.equal(parseDuration("17m16.8s"), 1036800);
+  assert.equal(parseDuration("250ms"), 250);
+  assert.equal(parseDuration("soon"), null);
+  assert.equal(parseDuration(null), null);
+});
+
+test("pacing: when the server says the next call won't fit its token budget, wait for the reset first", async () => {
+  const budgets = new Map();
+  let t = 0;
+  const waits: number[] = [];
+  const fetcher = (async () =>
+    new Response(JSON.stringify(completion()), {
+      status: 200,
+      headers: { "x-ratelimit-remaining-tokens": "100", "x-ratelimit-reset-tokens": "20s" },
+    })) as unknown as typeof fetch;
+  const deps = { fetcher, budgets, now: () => t, sleep: async (ms: number) => { waits.push(ms); t += ms; } };
+  await postChat(endpoint, call, req(), deps); // learns: 100 tokens left, reset in 20 s
+  assert.deepEqual(waits, []);
+  await postChat(endpoint, call, req(), deps); // needs far more than 100: waits ~20 s, then calls
+  assert.deepEqual(waits, [20250]);
+});
+
+test("pacing never waits past the cap; a call that fits goes straight through", async () => {
+  const budgets = new Map([["test https://llm.example/v1/chat/completions", { remaining: 10, resetAt: 600_000 }]]);
+  const waits: number[] = [];
+  const ok200 = (async () => new Response(JSON.stringify(completion()), { status: 200 })) as unknown as typeof fetch;
+  await postChat(endpoint, call, req(), { fetcher: ok200, budgets, now: () => 0, sleep: async (ms: number) => { waits.push(ms); } });
+  assert.equal(waits.length, 0); // a 10-minute wait is left to the server's own 429 handling
+  const roomy = new Map([["test https://llm.example/v1/chat/completions", { remaining: 50_000, resetAt: 30_000 }]]);
+  await postChat(endpoint, call, req(), { fetcher: ok200, budgets: roomy, now: () => 0, sleep: async (ms: number) => { waits.push(ms); } });
+  assert.equal(waits.length, 0);
 });
 
 test("retryAfterMs: seconds form, else a 10 s default", () => {
