@@ -162,6 +162,15 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
   )
 }
 
+/** Shown while the route resolves the case id. */
+export function CasePageFallback() {
+  return (
+    <AppShell width="wide" breadcrumbs={[{ label: "Cases", href: "/cases" }]}>
+      <CaseSkeleton />
+    </AppShell>
+  )
+}
+
 function CaseSkeleton() {
   return (
     <div role="status" aria-label="Loading case">
