@@ -43,8 +43,9 @@ next-env.d.ts
 # env template (names only) is committed
 !.env.example
 
+# Local CLI cache and generated evaluation reports
+/supabase/.temp/
+/output/evals/
+/output/demo/
 # superpowers plan workspaces (scratch)
 .superpowers/
-
-# Supabase CLI local state (project link, versions)
-supabase/.temp/

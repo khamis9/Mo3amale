@@ -32,6 +32,10 @@ A case workspace for Lebanese lawyers. Give Barry a case and he reads the file, 
 
 ## Contents
 
+Implementation evidence from the parallel Groq extraction prototype is preserved in
+[EVALUATION.md](EVALUATION.md) and [docs/plans/inheritance-evaluation.md](docs/plans/inheritance-evaluation.md).
+That prototype does not replace this five-category product scope or imply that legal rules are verified.
+
 1. What the judges score, and how Barry fits the rubric
 2. The job (index card)
 3. The product: Barry and the lawyer's workspace

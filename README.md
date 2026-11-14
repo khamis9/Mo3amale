@@ -9,6 +9,20 @@ code), [PLAN.md](PLAN.md) (the product plan, a working draft).
 
 **All data is FAKE.** No real clients, documents or fees.
 
+## Measured Groq extraction demo
+
+The free-tier document extraction prototype is preserved alongside the pipeline below.
+Run `npm run demo:case -- FAKE-0003` to show a live FAKE registry-conflict case, or
+`npm run eval:cases -- --offline` to validate the five local bundles without model calls.
+Its measured results are in [EVALUATION.md](EVALUATION.md), and setup is in
+[RUN_CASE.md](RUN_CASE.md). It uses `lib/agent/run-case.mts` and
+`config/inference.deployments.json`; the upstream pipeline uses `lib/agent/run-case.ts`
+and `config/pipeline.json`. The latter currently selects Anthropic, so use the demo
+command for the confirmed Groq free-tier flow.
+
+The earlier extraction implementation plan is preserved in
+[docs/plans/inheritance-evaluation.md](docs/plans/inheritance-evaluation.md).
+
 ## Setup
 
 1. `npm install`
@@ -25,6 +39,8 @@ code), [PLAN.md](PLAN.md) (the product plan, a working draft).
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |
 | `npm run test:unit` | Fast unit tests, no database or API key needed |
+| `npm run test:inference` | Groq/HTTP adapter and evidence-validation tests, no external calls |
+| `npm run test:agent` | Extraction runner and legal-library prototype tests, no external calls |
 | `npm test` | Everything, including the database lock tests (needs `SUPABASE_DB_URL`) |
 | `npm run agent -- FAKE-0001` | Run Barry's pipeline on one case and print the summary |
 
@@ -63,4 +79,4 @@ Edit `llm.tasks` (and `llm.pricing`) in `config/pipeline.json`. A new provider i
 
 - All cases, documents and people are synthetic and labeled FAKE.
 - Five categories exist as stubs; their document lists and rules are not filled in yet.
-- Extraction, checks, investigation, the cited brief and drafts are stubs.
+- Extraction, checks, investigation, the cited brief and drafts are stubs in the upstream pipeline; the separate Groq extraction prototype above has real field extraction and consistency checks.
