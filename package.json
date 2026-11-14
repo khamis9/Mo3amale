@@ -16,14 +16,18 @@
     "inference:check": "node --env-file-if-exists=.env.local scripts/check-inference.mts",
     "inference:probe": "node --conditions=react-server --env-file-if-exists=.env.local scripts/probe-inference.mts",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --env-file-if-exists=.env.local --test tests/lock.test.mts"
+    "test": "node --conditions=react-server --env-file-if-exists=.env.local --test \"tests/**/*.test.mts\"",
+    "test:unit": "node --test \"tests/unit/**/*.test.mts\"",
+    "agent": "node --conditions=react-server --env-file-if-exists=.env.local scripts/run-case.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
     "@supabase/supabase-js": "^2.119.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -34,6 +38,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "pg": "^8.23.1",
+    "supabase": "^3.1.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

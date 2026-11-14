@@ -1,0 +1,21 @@
+{
+  "key": "company_formation",
+  "version": 1,
+  "status": "stub",
+  "display_name": {
+    "en": "Company formation",
+    "ar": "تأسيس شركة"
+  },
+  "description": "Founders set up and register a new company.",
+  "authority": null,
+  "required_documents": [],
+  "fee_rules": {
+    "currency": null,
+    "source": null,
+    "items": []
+  },
+  "output_form": {
+    "form_name": null,
+    "fields": []
+  }
+}

@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createLlmClient } from "../../../lib/llm/client.ts";
+import { createFakeProvider } from "../../../lib/llm/fake.ts";
+import type { LlmProvider, LlmUsage } from "../../../lib/llm/types.ts";
+import { fakePipeline } from "./helpers.mts";
+
+function setup(respond: Parameters<typeof createFakeProvider>[0] = () => "hi") {
+  const usages: LlmUsage[] = [];
+  const created = createLlmClient(fakePipeline(), [createFakeProvider(respond)], (u) => usages.push(u));
+  assert.ok(created.ok, created.ok ? "" : created.error);
+  return { client: created.value, usages };
+}
+
+test("routes the task to its configured provider and model", async () => {
+  const models: string[] = [];
+  const { client } = setup((model) => {
+    models.push(model);
+    return "x";
+  });
+  await client.generate({ task: "read", system: "s", prompt: "p" });
+  await client.generate({ task: "classify", system: "s", prompt: "p" });
+  assert.deepEqual(models, ["m-read", "m-classify"]);
+});
+
+test("computes cost from pricing", async () => {
+  const { client } = setup();
+  const r = await client.generate({ task: "read", system: "s", prompt: "p" });
+  assert.ok(r.ok);
+  assert.equal(r.value.usage.tokensIn, 10);
+  assert.equal(r.value.usage.tokensOut, 5);
+  assert.ok(Math.abs(r.value.usage.costUsd - 0.00007) < 1e-12);
+});
+
+test("reports usage through onUsage on success", async () => {
+  const { client, usages } = setup();
+  await client.generate({ task: "read", system: "s", prompt: "p" });
+  assert.equal(usages.length, 1);
+  assert.equal(usages[0].provider, "fake");
+  assert.equal(usages[0].model, "m-read");
+});
+
+test("fails at creation when a task's provider is not registered", () => {
+  const r = createLlmClient(fakePipeline(), [], () => {});
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /provider/);
+});
+
+test("turns a throwing provider into a failed Result", async () => {
+  const { client, usages } = setup(() => new Error("boom"));
+  const r = await client.generate({ task: "read", system: "s", prompt: "p" });
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /boom/);
+  assert.equal(usages.length, 0);
+});
+
+test("a provider that stops early still reports its billed usage, then fails with the stop as code", async () => {
+  const usages: LlmUsage[] = [];
+  const cut: LlmProvider = {
+    name: "fake",
+    supportedMimeTypes: [],
+    async generate() {
+      return { ok: true, value: { text: '{"a":', tokensIn: 100, tokensOut: 8000, stop: "truncated" } };
+    },
+  };
+  const created = createLlmClient(fakePipeline(), [cut], (u) => usages.push(u));
+  assert.ok(created.ok);
+  const r = await created.value.generate({ task: "read", system: "s", prompt: "p" });
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.code, "truncated");
+  assert.equal(usages.length, 1);
+  assert.equal(usages[0].tokensOut, 8000);
+});
+
+test("modelLabel lists distinct provider:model pairs", () => {
+  assert.equal(setup().client.modelLabel(), "fake:m-classify,fake:m-read");
+});
+
+test("supports() reflects the task's provider mime types", () => {
+  const { client } = setup();
+  assert.equal(client.supports("read", "image/png"), true);
+  assert.equal(client.supports("read", "application/msword"), false);
+});

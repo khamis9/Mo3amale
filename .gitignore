@@ -47,3 +47,5 @@ next-env.d.ts
 /supabase/.temp/
 /output/evals/
 /output/demo/
+# superpowers plan workspaces (scratch)
+.superpowers/
