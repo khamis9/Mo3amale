@@ -72,6 +72,10 @@ export function createSupabaseCaseStore(): CaseStore {
           cost_usd: t.costUsd,
           minutes: t.minutes,
           ended_at: new Date().toISOString(),
+          run_status: t.status,
+          usage_status: t.usageStatus,
+          config_version: t.configVersion,
+          result: t.result,
         })
         .eq("id", runId);
       return err(res.error);

@@ -4,6 +4,7 @@
 import type { CaseStatus } from "../case-status.ts";
 import { fail, ok, type Result } from "../result.ts";
 import type { BriefRecord } from "./brief-record.ts";
+import type { RunStatus, UsageStatus } from "./run-status.ts";
 import type { CaseRecord, DocumentRecord, StageName } from "./stages/types.ts";
 
 export interface StageResultRow {
@@ -15,11 +16,16 @@ export interface StageResultRow {
   error: string | null;
 }
 
+/** What a finished run writes to its runs row (CLAUDE.md rule 4). */
 export interface RunTotals {
   tokensIn: number;
   tokensOut: number;
   costUsd: number;
   minutes: number;
+  status: RunStatus;
+  usageStatus: UsageStatus;
+  configVersion: string | null; // "<playbook>@<version>" the run used, null with no category
+  result: Record<string, unknown>; // outcome summary, or the error
 }
 
 export interface CaseStore {

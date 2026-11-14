@@ -267,3 +267,39 @@ test("a brief that cannot be saved fails the run, and the run is still closed", 
   if (!r.ok) assert.match(r.error, /db down/);
   assert.ok(store.runs[0].totals, "run closed");
 });
+
+type Closed = { status: string; usageStatus: string; configVersion: string | null; result: Record<string, unknown> };
+const closed = (store: { runs: { totals: unknown }[] }) => store.runs[0].totals as Closed;
+
+test("the run row records status, usage, playbook version and the outcome", async () => {
+  const ready = await runOnPlaybook("active", "FAKE Marie");
+  const { status, usageStatus, configVersion, result } = closed(ready.store);
+  assert.deepEqual(
+    { status, usageStatus, configVersion, outcome: result.outcome },
+    { status: "review_required", usageStatus: "known", configVersion: "alpha@1", outcome: "READY" },
+  );
+  const blocked = await runOnPlaybook("active", null);
+  assert.equal(closed(blocked.store).status, "needs_clarification");
+});
+
+test("an unknown category records no playbook version", async () => {
+  const { store, run } = setup({ classify: classifyAs("gamma") });
+  assert.ok((await run()).ok);
+  assert.equal(closed(store).configVersion, null);
+  assert.equal(closed(store).status, "review_required");
+});
+
+test("a failed run is 'failed' with its error; a call with no token counts makes usage unknown", async () => {
+  const provider = createFakeProvider(() => Object.assign(new Error("timeout"), { code: "usage_unknown" }));
+  const documents = [doc("d1")];
+  const store = createMemoryStore({
+    case: fakeCase({ status: "QUEUED", summary: "FAKE note" }),
+    documents,
+    files: { [documents[0].storagePath as string]: new Uint8Array([1]) },
+  });
+  const r = await runPipeline("case-1", { config: fakeConfig(), providers: [provider], store });
+  assert.equal(r.ok, false);
+  assert.equal(closed(store).status, "failed");
+  assert.equal(closed(store).usageStatus, "unknown");
+  assert.match(String(closed(store).result.error), /timeout/);
+});

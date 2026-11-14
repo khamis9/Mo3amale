@@ -8,6 +8,7 @@ import type { LlmProvider } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
 import { toBriefRecord } from "./brief-record.ts";
 import { decideOutcome, type Outcome } from "./outcome.ts";
+import { runStatusFor, usageStatusFor } from "./run-status.ts";
 import { classifyStage } from "./stages/classify.ts";
 import { readStage } from "./stages/read.ts";
 import { extractStage } from "./stages/extract.ts";
@@ -51,18 +52,25 @@ export async function runPipeline(caseId: string, deps: PipelineDeps): Promise<R
   }
 
   const usage = { tokensIn: 0, tokensOut: 0, costUsd: 0 };
-  const client = createLlmClient(config.pipeline, providers, (u) => {
-    usage.tokensIn += u.tokensIn;
-    usage.tokensOut += u.tokensOut;
-    usage.costUsd += u.costUsd;
-  });
+  const calls = { billedCalls: 0, unknownCalls: 0 };
+  const client = createLlmClient(
+    config.pipeline,
+    providers,
+    (u) => {
+      calls.billedCalls++;
+      usage.tokensIn += u.tokensIn;
+      usage.tokensOut += u.tokensOut;
+      usage.costUsd += u.costUsd;
+    },
+    () => calls.unknownCalls++,
+  );
   if (!client.ok) return client;
 
   const started = await attempt(() => store.startRun(caseId, client.value.modelLabel()));
   if (!started.ok) return started;
   const runId = started.value;
   const startedAt = Date.now();
-  const progress: Progress = { stage: null };
+  const progress: Progress = { stage: null, category: null };
 
   // Everything after startRun: a failure (returned or thrown) is recorded, then the run is closed.
   let result = await attempt(() =>
@@ -80,7 +88,19 @@ export async function runPipeline(caseId: string, deps: PipelineDeps): Promise<R
   }
 
   // CLAUDE.md rule 4: a run whose cost could not be recorded is not a success.
-  const finished = await attempt(() => store.finishRun(runId, { ...usage, minutes: (Date.now() - startedAt) / 60000 }));
+  const playbook = progress.category ? config.categories[progress.category] : undefined;
+  const finished = await attempt(() =>
+    store.finishRun(runId, {
+      ...usage,
+      minutes: (Date.now() - startedAt) / 60000,
+      status: runStatusFor(result.ok ? { ok: true, outcome: result.value.outcome } : { ok: false }),
+      usageStatus: usageStatusFor(calls),
+      configVersion: playbook ? `${playbook.key}@${playbook.version}` : null,
+      result: result.ok
+        ? { outcome: result.value.outcome, category: result.value.category, stages: result.value.stages }
+        : { error: result.error },
+    }),
+  );
   if (!finished.ok) {
     const prior = result.ok ? "" : `${result.error}; `;
     return fail(`${prior}run ${runId} could not be recorded in runs: ${finished.error}`);
@@ -90,6 +110,7 @@ export async function runPipeline(caseId: string, deps: PipelineDeps): Promise<R
 
 interface Progress {
   stage: StageName | null; // the stage whose work is not yet saved
+  category: string | null; // set once classify picks a configured category
 }
 
 interface ExecuteArgs {
@@ -145,6 +166,7 @@ async function execute(a: ExecuteArgs): Promise<Result<PipelineSummary>> {
       category = (state.results as StageResults).classify?.data.category ?? UNKNOWN_CATEGORY;
       const set = await store.setCategory(caseId, category === UNKNOWN_CATEGORY ? null : category);
       if (!set.ok) return set;
+      if (category !== UNKNOWN_CATEGORY) progress.category = category;
     }
   }
 
