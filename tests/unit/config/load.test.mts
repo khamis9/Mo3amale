@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { loadConfig } from "../../../lib/config/load.ts";
+
+const basePipeline = () => ({
+  version: 1,
+  categories: ["alpha", "beta"],
+  classification: { min_confidence: 0.7 },
+  llm: {
+    tasks: {
+      read: { provider: "fake", model: "m1", max_output_tokens: 100 },
+      classify: { provider: "fake", model: "m1", max_output_tokens: 100 },
+    },
+    pricing: { m1: { input_per_mtok_usd: 1, output_per_mtok_usd: 2 } },
+  },
+});
+
+const baseCategory = (key: string) => ({
+  key,
+  version: 1,
+  status: "stub",
+  display_name: { en: `${key} en`, ar: `${key} ar` },
+  description: `${key} description`,
+  authority: null,
+  required_documents: [],
+  fee_rules: { currency: null, source: null, items: [] },
+  output_form: { form_name: null, fields: [] },
+});
+
+async function fixture(
+  pipeline: unknown,
+  categories: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), "mo3amle-config-"));
+  await writeFile(path.join(dir, "pipeline.json"), JSON.stringify(pipeline));
+  for (const [slug, body] of Object.entries({ ...categories, ...extra })) {
+    await writeFile(path.join(dir, `mo3amle.${slug}.json`), JSON.stringify(body));
+  }
+  return dir;
+}
+
+const both = () => ({ alpha: baseCategory("alpha"), beta: baseCategory("beta") });
+
+async function expectFail(dir: string, pattern: RegExp): Promise<void> {
+  const r = await loadConfig(dir);
+  assert.equal(r.ok, false, "expected loadConfig to fail");
+  if (!r.ok) assert.match(r.error, pattern);
+}
+
+test("loads the real config directory: five categories, all stubs", async () => {
+  const r = await loadConfig(path.join(process.cwd(), "config"));
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(Object.keys(r.value.categories).sort(), [
+    "company_formation",
+    "general_judicial_poa",
+    "inheritance_deed",
+    "partition_contract",
+    "special_poa",
+  ]);
+  assert.ok(Object.values(r.value.categories).every((c) => c.status === "stub"));
+});
+
+test("loads a valid fixture", async () => {
+  const r = await loadConfig(await fixture(basePipeline(), both()));
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.categories.beta.display_name.ar, "beta ar");
+});
+
+test("fails naming the file when a listed category file is missing", async () => {
+  await expectFail(await fixture(basePipeline(), { alpha: baseCategory("alpha") }), /mo3amle\.beta\.json/);
+});
+
+test("fails when a category file's key differs from its slug", async () => {
+  await expectFail(await fixture(basePipeline(), { alpha: baseCategory("alpha"), beta: baseCategory("gamma") }), /key/);
+});
+
+test("fails when a slug is 'unknown' or not snake_case", async () => {
+  for (const bad of ["unknown", "Bad-Slug"]) {
+    const p = { ...basePipeline(), categories: ["alpha", bad] };
+    await expectFail(await fixture(p, { alpha: baseCategory("alpha"), [bad]: baseCategory(bad) }), /pipeline\.json/);
+  }
+});
+
+test("fails when min_confidence is outside 0..1", async () => {
+  const p = { ...basePipeline(), classification: { min_confidence: 1.5 } };
+  await expectFail(await fixture(p, both()), /min_confidence/);
+});
+
+test("fails when a task's model has no pricing entry", async () => {
+  const p = basePipeline();
+  p.llm.tasks.classify.model = "m2";
+  await expectFail(await fixture(p, both()), /pricing/);
+});
+
+test("fails on an unexpected key (strict)", async () => {
+  await expectFail(await fixture(basePipeline(), { alpha: baseCategory("alpha"), beta: { ...baseCategory("beta"), fees: 1 } }), /mo3amle\.beta\.json/);
+});
+
+test("does not load mo3amle.example.json", async () => {
+  const dir = await fixture(basePipeline(), both(), { example: { key: "<placeholder>" } });
+  const r = await loadConfig(dir);
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal("example" in r.value.categories, false);
+});

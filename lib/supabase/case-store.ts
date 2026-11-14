@@ -1,0 +1,111 @@
+import "server-only";
+import { fail, ok, type Result } from "../result.ts";
+import type { CaseStore } from "../agent/store.ts";
+import type { CaseStatus } from "../case-status.ts";
+import { createServiceClient } from "./server.ts";
+
+// Supabase implementation of CaseStore, acting as the agent (service role).
+// Writes only the columns the agent is granted; status moves go through the
+// advance_case() RPC so the database lock applies. Never completes a case.
+
+const BUCKET = "case-files";
+
+function err(e: { message: string } | null): Result<void> {
+  return e ? fail(e.message) : ok(undefined);
+}
+
+/** A CaseStore backed by the project's Supabase database and private bucket. */
+export function createSupabaseCaseStore(): CaseStore {
+  const db = createServiceClient();
+  return {
+    async loadCase(caseId) {
+      const c = await db
+        .from("cases")
+        .select("id, reference, client_name, summary, status, mo3amle_type")
+        .eq("id", caseId)
+        .maybeSingle();
+      if (c.error) return fail(c.error.message);
+      if (!c.data) return fail(`case ${caseId} not found`);
+      const d = await db
+        .from("documents")
+        .select("id, kind, file_name, storage_path, mime_type")
+        .eq("case_id", caseId)
+        .order("created_at", { ascending: true });
+      if (d.error) return fail(d.error.message);
+      return ok({
+        case: {
+          id: c.data.id,
+          reference: c.data.reference,
+          clientName: c.data.client_name,
+          summary: c.data.summary,
+          status: c.data.status as CaseStatus,
+          mo3amleType: c.data.mo3amle_type,
+        },
+        documents: (d.data ?? []).map((row) => ({
+          id: row.id,
+          kind: row.kind,
+          fileName: row.file_name,
+          storagePath: row.storage_path,
+          mimeType: row.mime_type,
+        })),
+      });
+    },
+
+    async loadDocumentBytes(doc) {
+      if (!doc.storagePath) return fail("no file");
+      const res = await db.storage.from(BUCKET).download(doc.storagePath);
+      if (res.error) return fail(res.error.message);
+      return ok(new Uint8Array(await res.data.arrayBuffer()));
+    },
+
+    async startRun(caseId, modelLabel) {
+      const res = await db.from("runs").insert({ case_id: caseId, model: modelLabel }).select("id").single();
+      return res.error ? fail(res.error.message) : ok(res.data.id as string);
+    },
+
+    async finishRun(runId, t) {
+      const res = await db
+        .from("runs")
+        .update({
+          tokens_in: t.tokensIn,
+          tokens_out: t.tokensOut,
+          cost_usd: t.costUsd,
+          minutes: t.minutes,
+          ended_at: new Date().toISOString(),
+        })
+        .eq("id", runId);
+      return err(res.error);
+    },
+
+    async setCategory(caseId, slug) {
+      return err((await db.from("cases").update({ mo3amle_type: slug }).eq("id", caseId)).error);
+    },
+
+    async advanceStatus(caseId, status) {
+      return err((await db.rpc("advance_case", { p_case_id: caseId, p_status: status })).error);
+    },
+
+    async saveStageResult(row) {
+      const res = await db.from("stage_results").insert({
+        case_id: row.caseId,
+        run_id: row.runId,
+        stage: row.stage,
+        status: row.status,
+        data: row.data ?? {},
+        error: row.error,
+      });
+      return err(res.error);
+    },
+
+    async audit(caseId, eventType, detail) {
+      return err((await db.from("audit_events").insert({ case_id: caseId, event_type: eventType, detail })).error);
+    },
+  };
+}
+
+/** Resolves a case reference (e.g. "FAKE-0001") to its id. */
+export async function findCaseIdByReference(reference: string): Promise<Result<string>> {
+  const res = await createServiceClient().from("cases").select("id").eq("reference", reference).maybeSingle();
+  if (res.error) return fail(res.error.message);
+  return res.data ? ok(res.data.id as string) : fail(`no case with reference ${reference}`);
+}

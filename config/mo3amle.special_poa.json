@@ -1,0 +1,21 @@
+{
+  "key": "special_poa",
+  "version": 1,
+  "status": "stub",
+  "display_name": {
+    "en": "Special power of attorney",
+    "ar": "وكالة خاصة"
+  },
+  "description": "A client authorises someone to act for them in one specific, named matter or transaction.",
+  "authority": null,
+  "required_documents": [],
+  "fee_rules": {
+    "currency": null,
+    "source": null,
+    "items": []
+  },
+  "output_form": {
+    "form_name": null,
+    "fields": []
+  }
+}
