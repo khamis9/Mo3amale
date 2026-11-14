@@ -22,7 +22,7 @@ lib/
     store.ts            CaseStore interface + in-memory store for tests
     outcome.ts          READY / BLOCKED / UNDETERMINED / NO_CATEGORY, from checks only
     prompts.ts          system prompts and prompt builders
-    stages/             one file per real stage (read, classify) + stubs.ts
+    stages/             one file per stage (read, classify, extract, check, investigate, brief, draft)
   llm/                provider-agnostic LLM interface + one adapter per provider (see section 6)
   tools/              (later) Barry's tools. Strict zod in/out. No send tools (rule 1).
   checks/             (later) generic check library (REQUIRED_PRESENT, RECENCY, ...). Pure functions.

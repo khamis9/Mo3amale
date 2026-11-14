@@ -89,12 +89,21 @@ export interface Draft {
   items: string[]; // what the client is asked for, built from playbook labels only
 }
 
+/** A failed check after investigation. route "auto" = resolved by a playbook rule (never "verified");
+ *  otherwise who must act. value: the field value the resolution settles on. */
+export interface Exception {
+  checkKey: string;
+  route: "auto" | "client" | "lawyer";
+  resolution: string | null;
+  value: string | null;
+}
+
 export interface StageDataMap {
   read: { documents: ReadDocument[] };
   classify: { category: string; rawCategory: string | null; confidence: number; reason: string };
   extract: { fields: ExtractedField[]; skipped: { documentId: string; reason: string }[] };
   check: { fields: ConsolidatedField[]; checks: CheckResult[] };
-  investigate: { exceptions: { checkKey: string; route: "auto" | "client" | "lawyer" }[] };
+  investigate: { exceptions: Exception[] };
   brief: { body: BriefBody; citations: BriefCitation[] };
   draft: { drafts: Draft[] };
 }
