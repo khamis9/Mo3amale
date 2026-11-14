@@ -17,24 +17,22 @@ export type NewCaseCategory = (typeof NEW_CASE_CATEGORIES)[number]["slug"];
 /** The only category with a playbook we stand behind today. */
 export const SELECTABLE_CATEGORIES: readonly NewCaseCategory[] = ["inheritance_deed"];
 
-export const ACCEPTED_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"] as const;
+export const ACCEPTED_MIME_TYPES = ["image/jpeg", "image/png"] as const;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_FILES = 20;
 
 /** Why a file is refused, or null when it is accepted. */
 export function rejectFileReason(file: { type: string; size: number }): string | null {
-  if (!(ACCEPTED_MIME_TYPES as readonly string[]).includes(file.type)) return "Only PDF and images (JPEG, PNG, WebP, HEIC) are accepted.";
+  if (file.type === "application/pdf") return "PDFs aren't supported yet. Please upload photos or scans as JPG or PNG.";
+  if (!(ACCEPTED_MIME_TYPES as readonly string[]).includes(file.type)) return "Only JPG and PNG files are accepted.";
   if (file.size === 0) return "The file is empty.";
   if (file.size > MAX_FILE_BYTES) return "The file is larger than 20 MB.";
   return null;
 }
 
 const EXTENSIONS: Record<string, string> = {
-  "application/pdf": "pdf",
   "image/jpeg": "jpg",
   "image/png": "png",
-  "image/webp": "webp",
-  "image/heic": "heic",
 };
 
 /**

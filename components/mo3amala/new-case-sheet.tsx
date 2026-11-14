@@ -189,7 +189,7 @@ export function NewCaseSheet() {
                 )}
               >
                 <Upload aria-hidden className="size-5" />
-                <span>Drop PDFs or images here</span>
+                <span>Drop JPG or PNG photos here</span>
                 <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => inputRef.current?.click()}>
                   Choose files
                 </Button>
@@ -207,6 +207,7 @@ export function NewCaseSheet() {
                   }}
                 />
               </div>
+              <p className="text-[13px] text-ink-muted">Accepted: JPG, PNG (up to 20 MB each).</p>
               {fileErrors.length > 0 && (
                 <ul className="text-[13px] text-danger">
                   {fileErrors.map((m) => (
