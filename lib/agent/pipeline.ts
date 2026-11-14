@@ -14,7 +14,8 @@ import { readStage } from "./stages/read.ts";
 import { extractStage } from "./stages/extract.ts";
 import { checkStage } from "./stages/check.ts";
 import { briefStage } from "./stages/brief.ts";
-import { draftStage, investigateStage } from "./stages/stubs.ts";
+import { draftStage } from "./stages/draft.ts";
+import { investigateStage } from "./stages/stubs.ts";
 import type { CaseState, RunContext, Stage, StageName, StageResults } from "./stages/types.ts";
 import type { CaseStore } from "./store.ts";
 

@@ -10,5 +10,3 @@ function stub<N extends StageName>(name: N, data: StageDataMap[N]): Stage<N> {
 
 // TODO(_investigate): try to resolve failed checks, route the rest to client or lawyer.
 export const investigateStage = stub("investigate", { exceptions: [] });
-// TODO(_draft): draft client messages from templates; sending goes through approvals only.
-export const draftStage = stub("draft", { drafts: [] });

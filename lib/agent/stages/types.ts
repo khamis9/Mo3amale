@@ -78,6 +78,17 @@ export interface BriefBody {
   decision: "READY" | "BLOCKED" | "NO_PLAYBOOK" | "UNDETERMINED";
 }
 
+/** A message Barry prepared. Never sent by the pipeline: only an approved approval can release it. */
+export interface Draft {
+  kind: "client_request";
+  templateId: string;
+  language: "ar" | "en" | "fr";
+  recipient: string; // the case's client name; the channel is chosen when sending
+  subject: string;
+  body: string;
+  items: string[]; // what the client is asked for, built from playbook labels only
+}
+
 export interface StageDataMap {
   read: { documents: ReadDocument[] };
   classify: { category: string; rawCategory: string | null; confidence: number; reason: string };
@@ -85,7 +96,7 @@ export interface StageDataMap {
   check: { fields: ConsolidatedField[]; checks: CheckResult[] };
   investigate: { exceptions: { checkKey: string; route: "auto" | "client" | "lawyer" }[] };
   brief: { body: BriefBody; citations: BriefCitation[] };
-  draft: { drafts: { kind: string; body: string }[] };
+  draft: { drafts: Draft[] };
 }
 
 export type StageOutput<N extends StageName> = { status: StageStatus; data: StageDataMap[N] };
