@@ -45,3 +45,6 @@ next-env.d.ts
 
 # superpowers plan workspaces (scratch)
 .superpowers/
+
+# Supabase CLI local state (project link, versions)
+supabase/.temp/
