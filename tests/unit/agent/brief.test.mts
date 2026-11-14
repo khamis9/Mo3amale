@@ -158,3 +158,20 @@ test("UNDETERMINED is in the UI brief schema", { todo: "Builder 2: add UNDETERMI
   const body = (await brief(afterChecks(COMPLETE, { status: "stub" }), ctxWith({ status: "stub" }))).data.body;
   assert.ok(briefBodySchema.safeParse(body).success);
 });
+
+test("an auto-resolved variant is a resolved issue with its reason, and its value becomes a fact", async () => {
+  const s = afterChecks([obs("name", "KHOURY Georges", "d1"), obs("name", "Georges Khoury", "d2"), COMPLETE[2]]);
+  s.results.investigate = {
+    status: "done",
+    data: { exceptions: [{ checkKey: "consistent:name", route: "auto", resolution: "Same person: FAKE rule.", value: "Georges Khoury" }] },
+  };
+  const b = await brief(s);
+  const issue = b.data.body.issues.find((i) => i.id === "issue:consistent:name")!;
+  assert.deepEqual([issue.severity, issue.route, issue.resolution], ["resolved", "auto", "Same person: FAKE rule."]);
+  assert.equal(b.data.body.next_steps.some((x) => x.includes(issue.title)), false, "nothing to do about a resolved issue");
+  const fact = b.data.body.facts.find((f) => f.id === "fact:name");
+  assert.equal(fact?.text, "Deceased name: Georges Khoury");
+  assert.equal(fact?.citations.length, 2, "cites both spellings");
+  assert.equal(b.data.body.decision, "READY");
+  assert.ok(briefBodySchema.safeParse(b.data.body).success);
+});

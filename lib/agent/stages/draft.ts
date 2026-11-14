@@ -4,6 +4,7 @@
 
 import { renderTemplate } from "../../drafts/template.ts";
 import { fail, ok } from "../../result.ts";
+import { resolvedChecks } from "../outcome.ts";
 import { CHECK_ROUTE } from "../routes.ts";
 import type { Draft, Stage } from "./types.ts";
 
@@ -19,8 +20,9 @@ export const draftStage: Stage<"draft"> = {
     if (!template) return fail(`template ${templateId} is not loaded`);
 
     const check = state.results.check;
+    const resolved = resolvedChecks(state.results); // never ask the client for what a rule settled
     const items = (check?.data.checks ?? [])
-      .filter((c) => c.status === "fail" && CHECK_ROUTE[c.type] === "client")
+      .filter((c) => c.status === "fail" && CHECK_ROUTE[c.type] === "client" && !resolved.has(c.key))
       .map((c) => {
         if (c.type === "required_document") {
           return playbook.required_documents.find((d) => d.kind === c.subject)?.label ?? c.subject;

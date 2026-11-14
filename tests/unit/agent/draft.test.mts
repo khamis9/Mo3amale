@@ -102,3 +102,13 @@ test("unconfirmed checks (stub): the request is drafted but marked stub", async 
   assert.equal(d.status, "stub");
   assert.equal(d.data.drafts.length, 1);
 });
+
+test("an item a decisive investigation resolved is not asked of the client", async () => {
+  const s = MISSING_FAMILY();
+  s.results.investigate = {
+    status: "done",
+    data: { exceptions: [{ checkKey: "required_document:family-record", route: "auto", resolution: "FAKE rule", value: null }] },
+  };
+  const d = await draft(s);
+  assert.deepEqual(d.data.drafts[0].items, ["A clear copy of a document showing the applicant's stated name"]);
+});

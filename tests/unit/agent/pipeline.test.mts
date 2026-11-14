@@ -354,3 +354,35 @@ test("an unconfirmed playbook files no approval; a READY case has nothing to sen
   assert.ok((await ready.run()).ok);
   assert.equal(ready.store.approvals.length, 0);
 });
+
+test("a spelling variant anchored by an agreeing registry id: resolved end to end, case READY, no client request", async () => {
+  const config = fakeConfig();
+  const alpha = config.categories.alpha;
+  alpha.status = "active";
+  alpha.output_form.fields = [
+    { key: "name", label: "Name", sources: ["death-record", "family-record"], required: true, format: "text", variant_anchors: ["registry_id"] },
+    { key: "registry_id", label: "Registry id", sources: ["death-record", "family-record"], required: true, format: "text" },
+  ];
+  alpha.drafts = { client_request: "client_request.en" };
+  config.templates = { "client_request.en": { id: "client_request.en", kind: "client_request", language: "en", subject: "S", body: "{{items}}" } };
+  const spelling: Record<string, string> = { "d1.pdf": "KHOURY Georges", "d2.pdf": "Georges Khoury" };
+  const respond = (req: LlmRequest) => {
+    if (req.task === "read") return READ;
+    if (req.task !== "extract") return classifyAs("alpha");
+    const name = spelling[req.attachments?.[0].name ?? ""];
+    return JSON.stringify({ fields: { name: { value: name, page: 1, quote: name }, registry_id: { value: "FAKE-REG-7", page: 1, quote: "FAKE-REG-7" } } });
+  };
+  const documents = [doc("d1", { kind: "death-record" }), doc("d2", { kind: "family-record" })];
+  const store = createMemoryStore({
+    case: fakeCase({ status: "QUEUED", summary: "FAKE note" }),
+    documents,
+    files: Object.fromEntries(documents.map((d) => [d.storagePath as string, new Uint8Array([1])])),
+  });
+  const r = await runPipeline("case-1", { config, providers: [createFakeProvider((_m, req) => respond(req))], store });
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.outcome, "READY");
+  const issue = store.briefs[0].record.body.issues.find((i) => i.id === "issue:consistent:name");
+  assert.equal(issue?.severity, "resolved");
+  assert.ok(store.briefs[0].record.body.facts.some((f) => f.text === "Name: KHOURY Georges"), "value from the first source kind (death-record)");
+  assert.equal(store.approvals.length, 0);
+});

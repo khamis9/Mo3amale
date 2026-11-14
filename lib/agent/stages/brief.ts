@@ -6,7 +6,7 @@ import type { Mo3amleConfig } from "../../config/schema.ts";
 import type { CheckResult } from "../../checks/fields.ts";
 import { citableArticle, containsVerbatim } from "../../law/library.ts";
 import { ok } from "../../result.ts";
-import { decideOutcome } from "../outcome.ts";
+import { decideOutcome, resolvedChecks } from "../outcome.ts";
 import { CHECK_ROUTE } from "../routes.ts";
 import type { BriefBody, BriefCitation, CaseState, ExtractedField, RunContext, Stage } from "./types.ts";
 
@@ -86,6 +86,19 @@ function playbookBrief(state: CaseState, ctx: RunContext, playbook: Mo3amleConfi
       citations: observed.filter((o) => o.key === f.key && o.value === f.value).map((o) => cite.document(o)),
     }));
 
+  // Resolutions count only from a decisive investigation (same rule as the outcome).
+  const resolved = resolvedChecks(state.results);
+  const resolutions = (state.results.investigate?.data.exceptions ?? []).filter((e) => resolved.has(e.checkKey));
+  for (const r of resolutions) {
+    const key = check.checks.find((c) => c.key === r.checkKey)?.subject;
+    if (!key || r.value === null || facts.some((f) => f.id === `fact:${key}`)) continue;
+    facts.push({
+      id: `fact:${key}`,
+      text: `${playbook.output_form.fields.find((x) => x.key === key)?.label ?? key}: ${r.value}`,
+      citations: observed.filter((o) => o.key === key).map((o) => cite.document(o)), // every spelling it settles
+    });
+  }
+
   const today = new Date().toISOString().slice(0, 10);
   const issues: Issue[] = [];
   const actions: string[] = []; // what to do about each issue, in issue order
@@ -99,6 +112,12 @@ function playbookBrief(state: CaseState, ctx: RunContext, playbook: Mo3amleConfi
       route: CHECK_ROUTE[c.type],
       citations: seen.map((o) => cite.document(o)),
     };
+    const resolution = resolutions.find((r) => r.checkKey === c.key);
+    if (resolution) {
+      // Settled by a playbook rule: shown with its reason, nothing left to do or cite in law.
+      issues.push({ ...issue, severity: "resolved", route: "auto", resolution: resolution.resolution ?? "Resolved by a playbook rule." });
+      continue;
+    }
     const basis = playbook.legal_basis[c.key];
     const found = basis ? citableArticle(ctx.config.library, basis, today) : null;
     if (found?.ok) {

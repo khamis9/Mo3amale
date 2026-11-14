@@ -71,6 +71,7 @@ export interface BriefBody {
     title: string;
     text: string;
     rule?: string;
+    resolution?: string; // for resolved issues: what settled it and why
     route: "auto" | "client" | "lawyer";
     citations: string[];
   }[];

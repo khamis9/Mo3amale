@@ -61,3 +61,29 @@ test("a stub can never produce READY", () => {
     }
   }
 });
+
+const investigate = (status: StageStatus, autoKeys: string[]): StageResults["investigate"] => ({
+  status,
+  data: { exceptions: autoKeys.map((checkKey) => ({ checkKey, route: "auto" as const, resolution: "FAKE rule", value: "v" })) },
+});
+
+test("a failed check resolved by a decisive investigation no longer blocks: READY", () => {
+  assert.equal(
+    decideOutcome({ classify: classify("alpha"), extract: extract("done"), check: check("done", ["fail"]), investigate: investigate("done", ["required_field:k0"]) }),
+    "READY",
+  );
+});
+
+test("one unresolved failure still blocks", () => {
+  assert.equal(
+    decideOutcome({ classify: classify("alpha"), extract: extract("done"), check: check("done", ["fail", "fail"]), investigate: investigate("done", ["required_field:k0"]) }),
+    "BLOCKED",
+  );
+});
+
+test("a resolution from a stub investigation counts for nothing", () => {
+  assert.equal(
+    decideOutcome({ classify: classify("alpha"), extract: extract("done"), check: check("done", ["fail"]), investigate: investigate("stub", ["required_field:k0"]) }),
+    "BLOCKED",
+  );
+});
