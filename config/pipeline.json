@@ -10,22 +10,40 @@
   "classification": {
     "min_confidence": 0.7
   },
+  "agent": {
+    "max_steps": 12
+  },
   "llm": {
     "tasks": {
       "read": {
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
-        "max_output_tokens": 1200
+        "max_output_tokens": 1200,
+        "temperature": 0
       },
       "classify": {
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
-        "max_output_tokens": 600
+        "max_output_tokens": 600,
+        "temperature": 0
       },
       "extract": {
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
-        "max_output_tokens": 1200
+        "max_output_tokens": 1200,
+        "temperature": 0
+      },
+      "transcribe": {
+        "provider": "groq",
+        "model": "qwen/qwen3.8-27b",
+        "max_output_tokens": 4000,
+        "temperature": 0
+      },
+      "agent": {
+        "provider": "groq",
+        "model": "qwen/qwen3.8-27b",
+        "max_output_tokens": 1500,
+        "temperature": 0
       }
     },
     "pricing": {

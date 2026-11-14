@@ -76,6 +76,7 @@
     ]
   },
   "drafts": {
-    "client_request": "client_request.en"
+    "client_request": "client_request.en",
+    "paper": "paper.inheritance_deed.ar"
   }
 }

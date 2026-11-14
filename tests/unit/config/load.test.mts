@@ -10,11 +10,14 @@ const basePipeline = () => ({
   version: 1,
   categories: ["alpha", "beta"],
   classification: { min_confidence: 0.7 },
+  agent: { max_steps: 8 },
   llm: {
     tasks: {
-      read: { provider: "fake", model: "m1", max_output_tokens: 100 },
-      classify: { provider: "fake", model: "m1", max_output_tokens: 100 },
-      extract: { provider: "fake", model: "m1", max_output_tokens: 100 },
+      read: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
+      classify: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
+      extract: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
+      transcribe: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
+      agent: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
     },
     pricing: { m1: { input_per_mtok_usd: 1, output_per_mtok_usd: 2 } },
   },

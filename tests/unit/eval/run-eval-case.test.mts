@@ -18,8 +18,8 @@ function transcriptReader(reference: string, misread: Record<string, string> = {
   const inner = createTranscriptProvider(CASES, { reference, category: "inheritance_deed" });
   return {
     ...inner,
-    async generate(model, max, req) {
-      const r = await inner.generate(model, max, req);
+    async generate(call, req) {
+      const r = await inner.generate(call, req);
       if (!r.ok || req.task !== "extract") return r;
       const answer = JSON.parse(r.value.text) as { fields: Record<string, { value: string | null }> };
       for (const [k, v] of Object.entries(misread)) if (answer.fields[k]?.value) answer.fields[k] = { ...answer.fields[k], value: v };

@@ -18,7 +18,7 @@ const LABEL_TO_KEY: Record<string, string> = {
 const SUMMARY_LIMIT = 600; // the read stage's schema allows at most 600 characters
 
 /** "Label: value" lines of a transcript; values in [brackets] mean "not readable". */
-function parseTranscript(text: string): { kind: string | null; fields: Record<string, string> } {
+function parseTranscript(text: string): { kind: string | null; fields: Record<string, string>; text: string } {
   let kind: string | null = null;
   const fields: Record<string, string> = {};
   for (const line of text.split(/\r?\n/)) {
@@ -28,7 +28,7 @@ function parseTranscript(text: string): { kind: string | null; fields: Record<st
     const key = LABEL_TO_KEY[m[1]];
     if (key && !m[2].startsWith("[")) fields[key] = m[2].trim();
   }
-  return { kind, fields };
+  return { kind, fields, text };
 }
 
 async function transcriptFor(casesDir: string, reference: string, req: LlmRequest): Promise<Result<ReturnType<typeof parseTranscript>>> {
@@ -54,12 +54,13 @@ export function createTranscriptProvider(casesDir: string, bundle: { reference: 
   return {
     name: "scripted",
     supportedMimeTypes: ["image/png"],
-    async generate(_model, _max, req) {
+    async generate(_call, req) {
       if (req.task === "classify") {
         return answer({ category: bundle.category, confidence: 1, reason: "scripted: category from the FAKE manifest" });
       }
       const t = await transcriptFor(casesDir, bundle.reference, req);
       if (!t.ok) return t;
+      if (req.task === "transcribe") return answer({ text: t.value.text });
       if (req.task === "read") {
         const summary = Object.entries(t.value.fields).map(([k, v]) => `${k}: ${v}`).join("; ").slice(0, SUMMARY_LIMIT);
         return answer({ kind_guess: t.value.kind, language: "en", issue_date: null, summary });

@@ -9,7 +9,7 @@ const png = (name: string) => [{ name, mimeType: "image/png", data: new Uint8Arr
 const req = (o: Partial<LlmRequest>): LlmRequest => ({ task: "read", system: "s", prompt: "p", ...o });
 
 async function answer(reference: string, request: LlmRequest) {
-  const r = await createTranscriptProvider(CASES, { reference, category: "inheritance_deed" }).generate("m", 100, request);
+  const r = await createTranscriptProvider(CASES, { reference, category: "inheritance_deed" }).generate({ model: "m", maxOutputTokens: 100, temperature: 0 }, request);
   assert.ok(r.ok, r.ok ? "" : r.error);
   return { ...r.value, json: JSON.parse(r.value.text) };
 }
@@ -41,6 +41,6 @@ test("usage is always zero tokens", async () => {
 
 test("a missing transcript fails", async () => {
   const r = await createTranscriptProvider(CASES, { reference: "FAKE-0001", category: "x" })
-    .generate("m", 100, req({ task: "read", attachments: png("no-such-document.png") }));
+    .generate({ model: "m", maxOutputTokens: 100, temperature: 0 }, req({ task: "read", attachments: png("no-such-document.png") }));
   assert.equal(r.ok, false);
 });

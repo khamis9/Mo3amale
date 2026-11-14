@@ -1,0 +1,1 @@
+Barry's tools for the agent loop (lib/agent/loop.ts), inside lib/agent because they wrap its stages: strict zod input, plain JSON output, built on the pipeline stages. No tool sends, approves or completes anything.

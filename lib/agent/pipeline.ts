@@ -3,29 +3,16 @@
 // Writes one runs row per run (CLAUDE.md rule 4) and never completes a case.
 
 import { UNKNOWN_CATEGORY, type LoadedConfig } from "../config/schema.ts";
-import { createLlmClient } from "../llm/client.ts";
 import type { LlmProvider } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
+import { attempt, createMeteredClient } from "./meter.ts";
 import { decideOutcome, type Outcome } from "./outcome.ts";
-import { runStatusFor, usageStatusFor } from "./run-status.ts";
-import { storeStageEffects } from "./stage-effects.ts";
-import { classifyStage } from "./stages/classify.ts";
-import { readStage } from "./stages/read.ts";
-import { extractStage } from "./stages/extract.ts";
-import { checkStage } from "./stages/check.ts";
-import { briefStage } from "./stages/brief.ts";
-import { draftStage } from "./stages/draft.ts";
-import { investigateStage } from "./stages/investigate.ts";
-import type { CaseState, RunContext, Stage, StageName, StageResults } from "./stages/types.ts";
+import { runStatusFor } from "./run-status.ts";
+import type { CaseState, RunContext, Stage, StageName } from "./stages/types.ts";
 import type { CaseStore } from "./store.ts";
+import { categoryOf, executeStage, RUN_WITHOUT_CATEGORY, STAGES } from "./workspace.ts";
 
 export const RUNNABLE_STATUSES = ["QUEUED", "REVIEWING", "NEEDS_CLARIFICATION"] as const;
-
-/** Every stage, in order. The only list of stages in the pipeline. */
-const STAGES = [readStage, classifyStage, extractStage, checkStage, investigateStage, briefStage, draftStage] as const;
-
-/** With no category there is nothing to check or draft: only the brief runs after classify. */
-const RUN_WITHOUT_CATEGORY: readonly StageName[] = ["read", "classify", "brief"];
 
 export interface PipelineSummary {
   runId: string;
@@ -52,22 +39,12 @@ export async function runPipeline(caseId: string, deps: PipelineDeps): Promise<R
     return fail(`case ${record.reference} is ${record.status}; the pipeline does not run on it`);
   }
 
-  const usage = { tokensIn: 0, tokensOut: 0, costUsd: 0 };
-  const calls = { billedCalls: 0, unknownCalls: 0 };
-  const client = createLlmClient(
-    config.pipeline,
-    providers,
-    (u) => {
-      calls.billedCalls++;
-      usage.tokensIn += u.tokensIn;
-      usage.tokensOut += u.tokensOut;
-      usage.costUsd += u.costUsd;
-    },
-    () => calls.unknownCalls++,
-  );
-  if (!client.ok) return client;
+  const metered = createMeteredClient(config.pipeline, providers);
+  if (!metered.ok) return metered;
+  const { client, meter } = metered.value;
+  const usage = meter.usage;
 
-  const started = await attempt(() => store.startRun(caseId, client.value.modelLabel()));
+  const started = await attempt(() => store.startRun(caseId, client.modelLabel()));
   if (!started.ok) return started;
   const runId = started.value;
   const startedAt = Date.now();
@@ -75,7 +52,7 @@ export async function runPipeline(caseId: string, deps: PipelineDeps): Promise<R
 
   // Everything after startRun: a failure (returned or thrown) is recorded, then the run is closed.
   let result = await attempt(() =>
-    execute({ caseId, runId, record, documents, config, llm: client.value, store, usage, progress }),
+    execute({ caseId, runId, record, documents, config, llm: client, store, usage, progress }),
   );
   if (!result.ok) {
     // Best effort: the original failure is what the caller needs to see.
@@ -95,7 +72,7 @@ export async function runPipeline(caseId: string, deps: PipelineDeps): Promise<R
       ...usage,
       minutes: (Date.now() - startedAt) / 60000,
       status: runStatusFor(result.ok ? { ok: true, outcome: result.value.outcome } : { ok: false }),
-      usageStatus: usageStatusFor(calls),
+      usageStatus: meter.usageStatus(),
       configVersion: playbook ? `${playbook.key}@${playbook.version}` : null,
       result: result.ok
         ? { outcome: result.value.outcome, category: result.value.category, stages: result.value.stages }
@@ -146,23 +123,13 @@ async function execute(a: ExecuteArgs): Promise<Result<PipelineSummary>> {
     }
 
     progress.stage = stage.name;
-    const result = await stage.run(state, ctx);
-    if (!result.ok) return result;
-    (state.results as Record<string, unknown>)[stage.name] = result.value;
-    stages.push({ name: stage.name, status: result.value.status });
-    const saved = await store.saveStageResult({
-      caseId, runId, stage: stage.name, status: result.value.status, data: result.value.data, error: null,
-    });
-    if (!saved.ok) return saved;
-
-    const effects = await storeStageEffects(stage.name, state.results as StageResults, { caseId, runId }, store);
-    if (!effects.ok) return effects;
+    const status = await executeStage(stage, state, ctx, store, { caseId, runId });
+    if (!status.ok) return status;
+    stages.push({ name: stage.name, status: status.value });
     progress.stage = null;
 
     if (stage.name === "classify") {
-      category = (state.results as StageResults).classify?.data.category ?? UNKNOWN_CATEGORY;
-      const set = await store.setCategory(caseId, category === UNKNOWN_CATEGORY ? null : category);
-      if (!set.ok) return set;
+      category = categoryOf(state);
       if (category !== UNKNOWN_CATEGORY) progress.category = category;
     }
   }
@@ -176,13 +143,4 @@ async function execute(a: ExecuteArgs): Promise<Result<PipelineSummary>> {
   const audited = await store.audit(caseId, "pipeline_finished", { runId, outcome, category });
   if (!audited.ok) return audited;
   return ok({ runId, outcome, category, stages, usage: { ...a.usage } });
-}
-
-/** Runs fn and turns a thrown exception into a failed Result. */
-async function attempt<T>(fn: () => Promise<Result<T>>): Promise<Result<T>> {
-  try {
-    return await fn();
-  } catch (err) {
-    return fail(err instanceof Error ? err.message : String(err));
-  }
 }

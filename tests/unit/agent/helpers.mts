@@ -34,6 +34,7 @@ export function fakeConfig(): LoadedConfig {
     },
     library: { schema_version: 2, sources: [] },
     templates: {},
+    papers: {},
   };
 }
 

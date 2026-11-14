@@ -2,10 +2,11 @@
 // never in code: adding a category = adding a slug + a mo3amle.<slug>.json.
 
 import { z } from "zod";
+import type { PaperTemplate } from "../drafts/paper.ts";
 import type { Template } from "../drafts/template.ts";
 import type { LegalLibrary } from "../law/library.ts";
 
-export const LLM_TASKS = ["read", "classify", "extract"] as const;
+export const LLM_TASKS = ["read", "classify", "extract", "transcribe", "agent"] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 
 /** The classifier's answer when no configured category clearly fits. */
@@ -21,6 +22,9 @@ const taskModel = z
     provider: z.string().min(1),
     model: z.string().min(1),
     max_output_tokens: z.number().int().positive(),
+    // Sampling randomness. Keep 0 for reading, classifying and extracting: a fact copied
+    // from a scan must not depend on chance.
+    temperature: z.number().min(0).max(1),
   })
   .strict();
 
@@ -39,9 +43,11 @@ export const PipelineConfigSchema = z
       .min(1)
       .refine((xs) => new Set(xs).size === xs.length, "categories must be unique"),
     classification: z.object({ min_confidence: z.number().min(0).max(1) }).strict(),
+    // Barry's tool loop (lib/agent/loop.ts): how many tool calls one request may make.
+    agent: z.object({ max_steps: z.number().int().min(1).max(20) }).strict(),
     llm: z
       .object({
-        tasks: z.object({ read: taskModel, classify: taskModel, extract: taskModel }).strict(),
+        tasks: z.object({ read: taskModel, classify: taskModel, extract: taskModel, transcribe: taskModel, agent: taskModel }).strict(),
         pricing: z.record(z.string(), modelPrice),
       })
       .strict(),
@@ -109,7 +115,8 @@ export const Mo3amleConfigSchema = z
     // The brief shows a rule for an issue only through this link. Never filled from memory.
     legal_basis: z.record(z.string().min(1), z.string().min(1)).default({}),
     // Which template (config/templates/<id>.json) each draft kind uses. No entry = not drafted.
-    drafts: z.object({ client_request: z.string().min(1).optional() }).strict().default({}),
+    // paper: which config/papers/<id>.json Barry fills when the lawyer asks for the legal paper.
+    drafts: z.object({ client_request: z.string().min(1).optional(), paper: z.string().min(1).optional() }).strict().default({}),
   })
   .strict();
 
@@ -121,4 +128,5 @@ export interface LoadedConfig {
   categories: Record<string, Mo3amleConfig>;
   library: LegalLibrary;
   templates: Record<string, Template>;
+  papers: Record<string, PaperTemplate>;
 }

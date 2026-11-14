@@ -1,0 +1,183 @@
+// Barry's agent loop: the lawyer asks for something about a case, the model picks
+// tools step by step, and answers with citations that code checks. The model chooses
+// what to do; code decides what is true (citation guard) and what is possible (no send tool).
+// One request = one runs row (CLAUDE.md rule 4).
+
+import { generateJson } from "../llm/generate-json.ts";
+import { LLM_ERROR_CODES } from "../llm/types.ts";
+import { fail, ok, type Result } from "../result.ts";
+import { checkCitations, DecisionSchema, type CheckedCitation } from "./answer.ts";
+import { attempt, createMeteredClient } from "./meter.ts";
+import { RUNNABLE_STATUSES, type PipelineDeps } from "./pipeline.ts";
+import { AGENT_SYSTEM, buildAgentPrompt, type AgentStep } from "./prompts.ts";
+import type { RunContext } from "./stages/types.ts";
+import { TOOLS } from "./tools/catalog.ts";
+import type { Artifact, Tool } from "./tools/types.ts";
+import { categoryOf, createWorkspace, type Workspace } from "./workspace.ts";
+
+/** Longest request accepted: a lawyer's instruction, not a document. */
+export const MAX_REQUEST_CHARS = 4000;
+
+/** One step as the lawyer sees it: what Barry did, why, and whether it worked. */
+export interface StepView {
+  tool: string;
+  title: string;
+  why: string;
+  ok: boolean;
+  error: string | null;
+}
+
+export interface AskSummary {
+  runId: string;
+  answer: string;
+  citations: CheckedCitation[];
+  steps: StepView[];
+  /** Drafts Barry made (latest of each kind). Nothing in here has been sent or verified. */
+  artifacts: Artifact[];
+  /** "step_limit" = the model was still calling tools when it ran out of steps. */
+  stopped: "answered" | "step_limit";
+  usage: { tokensIn: number; tokensOut: number; costUsd: number };
+}
+
+export interface AskDeps extends PipelineDeps {
+  tools?: readonly Tool[]; // defaults to TOOLS; tests pass their own
+  today?: string; // YYYY-MM-DD; defaults to the current date
+}
+
+const STEP_LIMIT_ANSWER = "I couldn't finish this within my step limit. What I gathered is in the steps of this run; please narrow the request or ask again.";
+
+/** Runs Barry on one request about a case. Failures are recorded on the run and returned, never thrown. */
+export async function askBarry(caseId: string, request: string, deps: AskDeps): Promise<Result<AskSummary>> {
+  const { config, providers, store } = deps;
+  const task = request.trim();
+  if (!task) return fail("the request is empty");
+  if (task.length > MAX_REQUEST_CHARS) return fail(`the request is longer than ${MAX_REQUEST_CHARS} characters`);
+
+  const loaded = await store.loadCase(caseId);
+  if (!loaded.ok) return loaded;
+  const { case: record, documents } = loaded.value;
+  if (!(RUNNABLE_STATUSES as readonly string[]).includes(record.status)) {
+    return fail(`case ${record.reference} is ${record.status}; Barry does not work on it`);
+  }
+
+  const metered = createMeteredClient(config.pipeline, providers);
+  if (!metered.ok) return metered;
+  const { client, meter } = metered.value;
+  const started = await attempt(() => store.startRun(caseId, client.modelLabel()));
+  if (!started.ok) return started;
+  const runId = started.value;
+  const startedAt = Date.now();
+
+  const ctx: RunContext = { config, llm: client, loadDocumentBytes: (d) => store.loadDocumentBytes(d) };
+  const workspace = createWorkspace({ case: record, documents, results: {} }, ctx, store, { caseId, runId });
+  const today = deps.today ?? new Date().toISOString().slice(0, 10);
+  const steps: AgentStep[] = [];
+  const artifacts = new Map<Artifact["kind"], Artifact>();
+  const tools = deps.tools ?? TOOLS;
+  const result = await attempt(() => loop(task, tools, steps, artifacts, workspace, { ...deps, today }, client));
+  const titles = new Map(tools.map((t) => [t.name, t.title]));
+
+  const summary: Result<AskSummary> = result.ok
+    ? ok({
+        runId,
+        ...result.value,
+        steps: steps.map((s) => ({
+          tool: s.tool,
+          title: titles.get(s.tool) ?? s.tool,
+          why: s.why,
+          ok: s.result.ok,
+          error: s.result.ok ? null : s.result.error,
+        })),
+        artifacts: [...artifacts.values()],
+        usage: { ...meter.usage },
+      })
+    : result;
+  if (!summary.ok) {
+    await attempt(() => store.audit(caseId, "barry_failed", { runId, stage: workspace.running() ?? "loop", error: summary.error }));
+  } else {
+    await attempt(() => store.audit(caseId, "barry_answered", { runId, steps: summary.value.steps.length, stopped: summary.value.stopped }));
+  }
+
+  const category = categoryOf(workspace.state);
+  const playbook = config.categories[category];
+  const finished = await attempt(() =>
+    store.finishRun(runId, {
+      ...meter.usage,
+      minutes: (Date.now() - startedAt) / 60000,
+      status: summary.ok ? "review_required" : "failed", // an answer is always for a human to review
+      usageStatus: meter.usageStatus(),
+      configVersion: playbook ? `${playbook.key}@${playbook.version}` : null,
+      result: summary.ok
+        ? {
+            kind: "ask",
+            request: task,
+            stopped: summary.value.stopped,
+            steps: summary.value.steps.map((s) => ({ tool: s.tool, ok: s.ok })),
+            artifacts: summary.value.artifacts.map((a) => a.kind),
+            answer: summary.value.answer,
+            citations: { total: summary.value.citations.length, verified: summary.value.citations.filter((c) => c.verified).length },
+          }
+        : { kind: "ask", request: task, error: summary.error },
+    }),
+  );
+  if (!finished.ok) {
+    const prior = summary.ok ? "" : `${summary.error}; `;
+    return fail(`${prior}run ${runId} could not be recorded in runs: ${finished.error}`);
+  }
+  return summary;
+}
+
+type LoopResult = Pick<AskSummary, "answer" | "citations" | "stopped">;
+const INVALID = "(invalid answer)";
+
+/** The steps themselves. Tool errors and malformed answers go back to the model to correct; outages fail the run. */
+async function loop(
+  request: string,
+  tools: readonly Tool[],
+  steps: AgentStep[],
+  artifacts: Map<Artifact["kind"], Artifact>,
+  workspace: Workspace,
+  deps: AskDeps & { today: string },
+  client: RunContext["llm"],
+): Promise<Result<LoopResult>> {
+  const maxSteps = deps.config.pipeline.agent.max_steps;
+  const byName = new Map(tools.map((t) => [t.name, t]));
+  const toolCtx = { workspace, config: deps.config, today: deps.today };
+
+  for (let used = 0; ; ) {
+    const left = maxSteps - used;
+    const decision = await generateJson(
+      client,
+      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, [...tools], steps, left) },
+      DecisionSchema,
+    );
+    if (!decision.ok && decision.code !== LLM_ERROR_CODES.badAnswer) return decision; // outage, refusal, truncation
+    if (left <= 0 && (!decision.ok || decision.value.type === "tool")) {
+      return ok({ answer: STEP_LIMIT_ANSWER, citations: [], stopped: "step_limit" });
+    }
+    used++;
+    if (!decision.ok) {
+      steps.push({ tool: INVALID, why: "", input: {}, result: { ok: false, error: `${decision.error}. Answer with one JSON object in the required shape.` } });
+      continue;
+    }
+
+    const d = decision.value;
+    if (d.type === "answer") {
+      return ok({ answer: d.text, citations: checkCitations(d.citations, workspace.state, deps.config.library, deps.today, workspace.transcripts), stopped: "answered" });
+    }
+    const tool = byName.get(d.tool);
+    if (!tool) {
+      steps.push({ tool: d.tool, why: d.why, input: d.input, result: { ok: false, error: `no tool "${d.tool}". Tools: ${[...byName.keys()].join(", ")}` } });
+      continue;
+    }
+    const input = tool.input.safeParse(d.input);
+    if (!input.success) {
+      const issues = input.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ");
+      steps.push({ tool: d.tool, why: d.why, input: d.input, result: { ok: false, error: `bad input (${issues}). Example: ${JSON.stringify(tool.inputExample)}` } });
+      continue;
+    }
+    const out = await attempt(() => tool.run(input.data, toolCtx));
+    if (out.ok && out.value.artifact) artifacts.set(out.value.artifact.kind, out.value.artifact);
+    steps.push({ tool: d.tool, why: d.why, input: d.input, result: out.ok ? { ok: true, output: out.value.output } : { ok: false, error: out.error } });
+  }
+}

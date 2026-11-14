@@ -1,0 +1,98 @@
+// The case state one run builds up, and the single way a stage is run and saved.
+// The fixed pipeline runs every stage through executeStage; Barry's tools ask the
+// workspace to ensure a stage, which runs it (and what it depends on) at most once.
+
+import { UNKNOWN_CATEGORY } from "../config/schema.ts";
+import { fail, ok, type Result } from "../result.ts";
+import type { Checklist } from "./checklist.ts";
+import { storeStageEffects } from "./stage-effects.ts";
+import { briefStage } from "./stages/brief.ts";
+import { checkStage } from "./stages/check.ts";
+import { classifyStage } from "./stages/classify.ts";
+import { draftStage } from "./stages/draft.ts";
+import { extractStage } from "./stages/extract.ts";
+import { investigateStage } from "./stages/investigate.ts";
+import { readStage } from "./stages/read.ts";
+import type { CaseState, RunContext, Stage, StageName, StageResults, StageStatus } from "./stages/types.ts";
+import type { CaseStore } from "./store.ts";
+
+/** Every stage, in order. The only list of stages: each depends only on the ones before it. */
+export const STAGES = [readStage, classifyStage, extractStage, checkStage, investigateStage, briefStage, draftStage] as const;
+
+/** With no category there is nothing to check or draft: only these stages run after classify. */
+export const RUN_WITHOUT_CATEGORY: readonly StageName[] = ["read", "classify", "brief"];
+
+export interface RunIds {
+  caseId: string;
+  runId: string;
+}
+
+/** Runs one stage and saves it: its stage_results row, its side records, and the category after classify. */
+export async function executeStage(
+  stage: Stage<StageName>,
+  state: CaseState,
+  ctx: RunContext,
+  store: CaseStore,
+  ids: RunIds,
+): Promise<Result<StageStatus>> {
+  const result = await stage.run(state, ctx);
+  if (!result.ok) return result;
+  (state.results as Record<string, unknown>)[stage.name] = result.value;
+  const saved = await store.saveStageResult({ ...ids, stage: stage.name, status: result.value.status, data: result.value.data, error: null });
+  if (!saved.ok) return saved;
+  const effects = await storeStageEffects(stage.name, state.results as StageResults, ids, store);
+  if (!effects.ok) return effects;
+  if (stage.name === "classify") {
+    const category = state.results.classify?.data.category ?? UNKNOWN_CATEGORY;
+    const set = await store.setCategory(ids.caseId, category === UNKNOWN_CATEGORY ? null : category);
+    if (!set.ok) return set;
+  }
+  return ok(result.value.status);
+}
+
+/** The category classify settled on, or "unknown" (also before classify has run). */
+export function categoryOf(state: CaseState): string {
+  return state.results.classify?.data.category ?? UNKNOWN_CATEGORY;
+}
+
+export interface Workspace {
+  state: CaseState;
+  /** The model and files of this run, for tools that call the model themselves. */
+  ctx: RunContext;
+  /** Full document texts read during this run, by document id. */
+  transcripts: Map<string, string>;
+  /** Barry's own checklist for this matter, once he has built one. */
+  checklist: Checklist | null;
+  /** Runs `name` and every earlier stage it still lacks. Fails if the stage can't run without a category. */
+  ensure(name: StageName): Promise<Result<void>>;
+  /** The stage currently running, for failure reports. */
+  running(): StageName | null;
+}
+
+/** A workspace over one case for one run. */
+export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseStore, ids: RunIds): Workspace {
+  let current: StageName | null = null;
+  return {
+    state,
+    ctx,
+    transcripts: new Map(),
+    checklist: null,
+    running: () => current,
+    async ensure(name) {
+      for (const stage of STAGES as readonly Stage<StageName>[]) {
+        if (!state.results[stage.name]) {
+          if (categoryOf(state) === UNKNOWN_CATEGORY && !RUN_WITHOUT_CATEGORY.includes(stage.name)) {
+            if (stage.name === name) return fail(`${name} needs an office playbook, and this matter has none. Decide the requirements yourself with build_checklist.`);
+            continue;
+          }
+          current = stage.name;
+          const ran = await executeStage(stage, state, ctx, store, ids);
+          if (!ran.ok) return ran;
+          current = null;
+        }
+        if (stage.name === name) return ok(undefined);
+      }
+      return fail(`unknown stage ${name}`);
+    },
+  };
+}

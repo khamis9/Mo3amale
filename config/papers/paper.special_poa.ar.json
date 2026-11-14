@@ -1,0 +1,25 @@
+{
+  "id": "paper.special_poa.ar",
+  "kind": "paper",
+  "language": "ar",
+  "origin": "generated",
+  "title": "وكالة خاصة",
+  "title_en": "Special power of attorney",
+  "lines": [
+    "أنا الموقّع أدناه {{principal_name}}، حامل بطاقة الهوية رقم {{principal_id}}،",
+    "أوكّل بموجب هذه الوكالة الخاصة {{attorney_name}}، حامل بطاقة الهوية رقم {{attorney_id}}،",
+    "ليقوم نيابةً عني بما يلي: {{scope}}.",
+    "حدود الوكالة ومدتها: {{limits}}.",
+    "السند القانوني: {{legal_basis}}."
+  ],
+  "signature": ["الموكِّل", "التاريخ"],
+  "lawyer_fields": [
+    { "key": "principal_name", "label": "Principal", "hint": "This playbook lists no fields yet: copy it from the principal's ID." },
+    { "key": "principal_id", "label": "Principal's ID number", "hint": null },
+    { "key": "attorney_name", "label": "Attorney", "hint": null },
+    { "key": "attorney_id", "label": "Attorney's ID number", "hint": null },
+    { "key": "scope", "label": "What the attorney may do", "hint": "Generated template: describe the act precisely (e.g. the sale of a named plot)." },
+    { "key": "limits", "label": "Limits and duration", "hint": "Price, deadline and payment are the client's choice." },
+    { "key": "legal_basis", "label": "Legal basis", "hint": "No reviewed article in the library yet." }
+  ]
+}

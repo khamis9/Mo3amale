@@ -1,0 +1,23 @@
+{
+  "id": "paper.inheritance_deed.ar",
+  "kind": "paper",
+  "language": "ar",
+  "origin": "generated",
+  "title": "استدعاء حصر إرث",
+  "title_en": "Petition for an inheritance deed",
+  "lines": [
+    "إلى: {{authority}}",
+    "الموضوع: طلب حصر إرث · الملف {{reference}}",
+    "المستدعي: {{applicant_name}}، بصفته أحد ورثة المتوفى.",
+    "المتوفى: {{deceased_name}}، رقم السجل {{registry_id}}، تاريخ الوفاة {{death_date}}.",
+    "الورثة بحسب القيد العائلي: {{heirs}}.",
+    "السند القانوني: {{legal_basis}}.",
+    "لذلك، يطلب المستدعي إصدار القرار بحصر إرث المتوفى وتحديد ورثته وأنصبتهم وفق الأصول."
+  ],
+  "signature": ["المحامي الوكيل", "التاريخ"],
+  "lawyer_fields": [
+    { "key": "authority", "label": "Competent authority", "hint": "Generated template: confirm where this is filed." },
+    { "key": "heirs", "label": "Heirs", "hint": "Not a playbook field yet: list the heirs from the family record." },
+    { "key": "legal_basis", "label": "Legal basis", "hint": "No reviewed article in the library yet." }
+  ]
+}

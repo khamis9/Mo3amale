@@ -1,0 +1,27 @@
+// Barry's tools, grouped by family (matter, documents, analysis, drafting, research).
+// Each tool's output is compact JSON for the model; drafts also come back as artifacts
+// for the lawyer. There is deliberately no send, approve or complete tool (CLAUDE.md rule 1).
+
+import { buildChecklistTool, checkAgainst, checkRequirements, getPlaybook, identifyTransaction } from "./analysis.ts";
+import { extractFields, readDocument, readDocuments } from "./documents.ts";
+import { draftClientRequest, draftPaper, writeBrief } from "./drafting.ts";
+import { caseOverview } from "./matter.ts";
+import { searchLaw } from "./research.ts";
+import type { Tool } from "./types.ts";
+
+/** Every tool Barry may call. Order is the order the model sees them in. */
+export const TOOLS: readonly Tool[] = [
+  caseOverview,
+  readDocuments,
+  readDocument,
+  extractFields,
+  identifyTransaction,
+  getPlaybook,
+  checkRequirements,
+  buildChecklistTool,
+  checkAgainst,
+  writeBrief,
+  draftClientRequest,
+  draftPaper,
+  searchLaw,
+];
