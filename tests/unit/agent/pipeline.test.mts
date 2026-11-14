@@ -24,7 +24,7 @@ function setup(opts: { classify?: string; status?: CaseStatus; docs?: number } =
   return { store, calls, run };
 }
 
-test("known category: all seven stages run, five are stubs, outcome UNDETERMINED", async () => {
+test("known category with an empty playbook: all seven stages run, outcome UNDETERMINED", async () => {
   const { store, run } = setup();
   const r = await run();
   assert.ok(r.ok, r.ok ? "" : r.error);
@@ -32,7 +32,7 @@ test("known category: all seven stages run, five are stubs, outcome UNDETERMINED
   assert.equal(r.value.category, "alpha");
   assert.deepEqual(
     r.value.stages.map((s) => `${s.name}:${s.status}`),
-    ["read:done", "classify:done", "extract:stub", "check:stub", "investigate:stub", "brief:stub", "draft:stub"],
+    ["read:done", "classify:done", "extract:stub", "check:stub", "investigate:stub", "brief:done", "draft:stub"],
   );
   assert.equal(store.current().mo3amleType, "alpha");
   assert.equal(store.current().status, "REVIEWING");
@@ -47,7 +47,7 @@ test("unknown category: only read, classify, brief run; outcome NO_CATEGORY; cat
   assert.equal(r.value.category, "unknown");
   assert.deepEqual(
     r.value.stages.map((s) => `${s.name}:${s.status}`),
-    ["read:done", "classify:done", "extract:skipped", "check:skipped", "investigate:skipped", "brief:stub", "draft:skipped"],
+    ["read:done", "classify:done", "extract:skipped", "check:skipped", "investigate:skipped", "brief:done", "draft:skipped"],
   );
   assert.equal(store.current().mo3amleType, null);
   assert.equal(store.stageResults.length, 3);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefStage, draftStage, investigateStage } from "../../../lib/agent/stages/stubs.ts";
+import { draftStage, investigateStage } from "../../../lib/agent/stages/stubs.ts";
 import type { CaseState, RunContext } from "../../../lib/agent/stages/types.ts";
 
 const state: CaseState = {
@@ -13,7 +13,6 @@ const ctx = {} as RunContext; // stubs must not touch the context
 test("every stub returns status 'stub' with empty, well-typed data", async () => {
   const cases = [
     [investigateStage, "exceptions"],
-    [briefStage, "sections"],
     [draftStage, "drafts"],
   ] as const;
   for (const [stage, key] of cases) {
