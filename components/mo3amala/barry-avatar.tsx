@@ -1,73 +1,89 @@
+import { useId } from "react"
 import { cn } from "cn"
 
 const SIZES = { sm: 20, md: 32, lg: 48, xl: 72, hero: 128 } as const
 
 export interface BarryAvatarProps {
   size?: keyof typeof SIZES
-  /** idle = occasional blink; reading = eyes scan side to side. */
+  /** idle = slow blink + occasional wave; reading = eyes look side to side + green scan line. */
   state?: "idle" | "reading"
   /** Hide from assistive tech when a visible "Barry" label sits next to it. */
   decorative?: boolean
   className?: string
 }
 
+const BODY = "M18 8H40L50 18V58a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z"
+
 /**
- * Barry, the AI paralegal owl. Inline SVG, Barry-only colours.
- * All motion is `motion-safe:` so prefers-reduced-motion keeps him still.
+ * Barry, the AI paralegal: a friendly paper character with a cedar tree on his belly.
+ * Inline SVG. All motion is `motion-safe:` so prefers-reduced-motion keeps him still.
  */
 export function BarryAvatar({ size = "md", state = "idle", decorative = false, className }: BarryAvatarProps) {
   const px = SIZES[size]
-  const eyes = state === "reading" ? "motion-safe:animate-barry-read" : ""
-  // Base transform keeps lids open when motion is reduced; the keyframe animates `transform` too.
-  const lid = "origin-center [transform-box:fill-box] [transform:scaleY(0)] motion-safe:animate-barry-blink"
+  const clipId = useId()
+  const reading = state === "reading"
+  const box = "[transform-box:fill-box] origin-center"
 
   return (
     <svg
-      viewBox="0 0 32 32"
+      viewBox="-6 0 76 76"
       width={px}
       height={px}
       className={cn("shrink-0", className)}
       role={decorative ? undefined : "img"}
       aria-hidden={decorative || undefined}
-      aria-label={decorative ? undefined : state === "reading" ? "Barry is reading" : "Barry"}
+      aria-label={decorative ? undefined : reading ? "Barry is reading" : "Barry"}
       focusable="false"
+      fill="none"
+      stroke="var(--ink)"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     >
-      {/* body with ear tufts */}
-      <path
-        d="M7.2 9.4 8.6 3.2l4.6 4.2c1.8-.6 3.8-.6 5.6 0l4.6-4.2 1.4 6.2c2.2 2.6 3.2 5.8 3 9.4-.4 6.4-5.4 10.2-11.8 10.2S4.6 25.2 4.2 18.8c-.2-3.6.8-6.8 3-9.4Z"
-        fill="var(--barry-fill)"
-        stroke="var(--barry)"
-        strokeWidth=".7"
-        strokeLinejoin="round"
-      />
-      {/* face disc */}
-      <path
-        d="M16 8.6c4.6 0 8.6 2.8 8.6 6.6 0 3.4-2.6 5.4-5.4 5.8L16 23.2 12.8 21c-2.8-.4-5.4-2.4-5.4-5.8 0-3.8 4-6.6 8.6-6.6Z"
-        fill="var(--barry-face)"
-      />
-      {/* eyes */}
-      <circle cx="12.2" cy="15" r="3.6" fill="var(--barry-eye)" stroke="var(--barry)" strokeWidth=".7" />
-      <circle cx="19.8" cy="15" r="3.6" fill="var(--barry-eye)" stroke="var(--barry)" strokeWidth=".7" />
-      <g className={eyes}>
-        <circle cx="12.2" cy="15.2" r="1.7" fill="var(--ink)" />
-        <circle cx="19.8" cy="15.2" r="1.7" fill="var(--ink)" />
-        <circle cx="12.8" cy="14.5" r=".5" fill="var(--barry-eye)" />
-        <circle cx="20.4" cy="14.5" r=".5" fill="var(--barry-eye)" />
+      <defs>
+        <clipPath id={clipId}>
+          <path d={BODY} />
+        </clipPath>
+      </defs>
+
+      {/* legs + feet */}
+      <path d="M26 62v8M38 62v8" />
+      <ellipse cx="23" cy="72" rx="5" ry="2.6" fill="var(--surface)" />
+      <ellipse cx="41" cy="72" rx="5" ry="2.6" fill="var(--surface)" />
+
+      {/* left arm, raised */}
+      <path d="M14 38c-5 0-8-6-7-14" />
+      <circle cx="7" cy="22" r="3" fill="var(--surface)" />
+      {/* right arm, raised (waves when idle) */}
+      <g className={cn("[transform-origin:50px_38px]", !reading && "motion-safe:animate-barry-wave")}>
+        <path d="M50 38c5 0 8-6 7-14" />
+        <circle cx="57" cy="22" r="3" fill="var(--surface)" />
       </g>
-      {/* eyelids (blink) */}
-      <circle cx="12.2" cy="15" r="3.9" fill="var(--barry-fill)" className={lid} />
-      <circle cx="19.8" cy="15" r="3.9" fill="var(--barry-fill)" className={lid} />
-      {/* beak */}
-      <path d="M14.9 18.6h2.2L16 20.9Z" fill="var(--barry)" />
-      {/* chest feathers */}
-      <path
-        d="M11.6 24.6c.6.7 1.4.7 2 0M15 25.6c.6.7 1.4.7 2 0M18.4 24.6c.6.7 1.4.7 2 0"
-        fill="none"
-        stroke="var(--barry)"
-        strokeWidth=".8"
-        strokeLinecap="round"
-        opacity=".7"
-      />
+
+      {/* body with folded top-right corner */}
+      <path d={BODY} fill="var(--surface)" />
+      <path d="M40 8v7a3 3 0 0 0 3 3h7" />
+
+      {/* eyebrows */}
+      <path d="M20 22.5q3.5-3 7 0M37 22.5q3.5-3 7 0" strokeWidth="1.8" />
+      {/* eyes: look side to side when reading; slow blink always */}
+      <g className={reading ? "motion-safe:animate-barry-read" : undefined}>
+        <circle cx="24" cy="29" r="2.6" fill="var(--ink)" stroke="none" className={cn(box, "motion-safe:animate-barry-eyes")} />
+        <circle cx="40" cy="29" r="2.6" fill="var(--ink)" stroke="none" className={cn(box, "motion-safe:animate-barry-eyes")} />
+      </g>
+      {/* smile */}
+      <path d="M27.5 36q4.5 4 9 0" strokeWidth="1.8" />
+
+      {/* cedar tree on the belly */}
+      <path d="M32 40.5 25.5 49H29L23 56.5h18L35 49h3.5Z" fill="var(--barry-fill)" stroke="none" />
+      <path d="M32 56.5v3.5" strokeWidth="2" />
+
+      {/* scan line (reading only) */}
+      {reading && (
+        <g clipPath={`url(#${clipId})`} aria-hidden>
+          <path d="M14 10h36" stroke="var(--barry-fill)" strokeWidth="1.6" className="motion-safe:animate-barry-scan" />
+        </g>
+      )}
     </svg>
   )
 }

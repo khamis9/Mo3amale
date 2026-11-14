@@ -44,6 +44,9 @@ const NEUTRALS = [
   ["line", "#E2DCD0", "Hairline borders"],
   ["line-strong", "#8F8A80", "Input borders · 3.4:1"],
   ["crimson", "#D4204A", "Primary action, BLOCKED"],
+  ["barry", "#0B7A3E", "Barry text · 5.4:1"],
+  ["barry-tint", "#E7F4EC", "Barry tint"],
+  ["barry-fill", "#00A651", "Barry graphic only"],
 ] as const
 
 const SEMANTIC = [
@@ -51,7 +54,7 @@ const SEMANTIC = [
   ["warn", "Warning", "#7A4A00", "#FCEBC5"],
   ["ok", "Passed / resolved", "#17603A", "#DDF1E4"],
   ["lawyer", "Lawyer actions", "#2A5399", "#E0EAFA"],
-  ["barry", "Barry only", "#7A4E0C", "#F9E7C6"],
+  ["barry", "Barry only", "#0B7A3E", "#E7F4EC"],
 ] as const
 
 function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
@@ -119,7 +122,7 @@ export default function DesignPage() {
           </div>
           <p className="mt-3 flex items-center gap-2 text-sm text-ink-muted">
             <span aria-hidden className="inline-block size-4 rounded-sm bg-barry-fill" />
-            <span className="font-mono text-[13px]">barry-fill</span> #B7791F: Barry&apos;s avatar only (graphic, never text).
+            <span className="font-mono text-[13px]">barry-fill</span> #00A651: the cedar tree on Barry only (graphic, never text).
           </p>
         </Section>
 
@@ -183,7 +186,7 @@ export default function DesignPage() {
           </Panel>
         </Section>
 
-        <Section id="badges" title="Badges" description="Soft tint with strong text. Blue marks lawyer actions; amber-brown is reserved for Barry.">
+        <Section id="badges" title="Badges" description="Soft tint with strong text. Blue marks lawyer actions; cedar green is reserved for Barry; amber is only for warnings.">
           <Panel className="flex flex-wrap items-center gap-2">
             <Badge>Draft</Badge>
             <Badge variant="outline">6 documents</Badge>
@@ -270,7 +273,7 @@ export default function DesignPage() {
           </Panel>
         </Section>
 
-        <Section id="barry" title="Barry" description="The only warm touch. Blinks when idle, scans when reading. Motion stops under prefers-reduced-motion.">
+        <Section id="barry" title="Barry" description="A friendly paper character. Blinks and waves when idle, scans when reading. Motion stops under prefers-reduced-motion.">
           <Panel className="flex flex-col gap-6">
             <div className="flex flex-wrap items-end gap-8">
               {(["sm", "md", "lg", "xl"] as const).map((s) => (

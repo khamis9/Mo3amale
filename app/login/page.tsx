@@ -26,9 +26,9 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Barry's panel: the one warm surface in the product. */}
-      <aside className="hidden flex-col justify-center border-s border-barry/15 bg-barry-tint px-16 lg:flex">
-        <BarryAvatar size="hero" state="reading" />
+      {/* Barry's panel: soft cedar-green panel. */}
+      <aside className="hidden flex-col justify-center border-s border-barry/15 bg-barry-wash px-16 lg:flex">
+        <BarryAvatar size="xl" state="idle" />
         <p className="mt-8 max-w-md text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-ink">
           Barry reads the file first, so you start with the problems, not the paperwork.
         </p>

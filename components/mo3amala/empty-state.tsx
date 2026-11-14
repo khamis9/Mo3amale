@@ -4,7 +4,7 @@ import { cn } from "cn"
 export interface EmptyStateProps {
   /** Icon or illustration (e.g. <BarryAvatar size="xl" />). */
   icon?: ReactNode
-  /** "barry" puts the icon on Barry's warm tint; use it only when Barry is the icon. */
+  /** "barry" puts the icon on Barry's green tint; use it only when Barry is the icon. */
   tone?: "neutral" | "barry"
   title: string
   description?: ReactNode

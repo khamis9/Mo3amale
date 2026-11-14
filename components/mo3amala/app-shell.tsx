@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { cn } from "cn"
+import { BarryAvatar } from "./barry-avatar"
 import { UserMenu } from "./user-menu"
 
 export interface Crumb {
@@ -17,17 +18,13 @@ export interface AppShellProps {
 }
 
 /**
- * Logo: crimson tile with the letter meem (first letter of "mo3amala" in Arabic)
- * beside the Latin wordmark. `tone` picks the wordmark colour for the surface.
+ * Logo: Barry's mark on a paper tile (readable on the ink bar) beside the Latin wordmark. `tone` picks the wordmark colour for the surface.
  */
 export function Logo({ tone = "ink", className }: { tone?: "ink" | "paper"; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <span
-        aria-hidden
-        className="flex size-7 items-center justify-center rounded-md bg-crimson pb-1 text-[17px] leading-none font-bold text-white"
-      >
-        م
+      <span aria-hidden className="flex size-8 items-center justify-center rounded-md bg-surface ring-1 ring-line">
+        <BarryAvatar size="md" decorative className="size-7" />
       </span>
       <span className={cn("text-[17px] font-bold tracking-[-0.01em]", tone === "paper" ? "text-paper" : "text-ink")}>
         Mo3amala
