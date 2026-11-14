@@ -132,7 +132,7 @@ function CaseRow({ item }: { item: CaseListItem }) {
         </p>
       </div>
       <p dir="auto" className="hidden truncate text-sm text-ink-muted md:block">
-        {item.playbook ? `${item.playbook.name} · v${item.playbook.version}` : "No playbook"}
+        {item.playbook ? [item.playbook.name, item.playbook.version !== null ? `v${item.playbook.version}` : null].filter(Boolean).join(" · ") : "No playbook"}
       </p>
       <StatusPill status={readinessOf(item.decision, item.status)} />
     </Link>

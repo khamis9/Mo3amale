@@ -7,14 +7,14 @@ export type CaseDecision = "READY" | "BLOCKED" | "NO_PLAYBOOK";
 export type CheckStatus = "pass" | "warn" | "fail";
 export type ExceptionRoute = "auto" | "client" | "lawyer";
 
+/** public.cases as created in the init migration (only the columns the UI reads). */
 export interface CaseRow {
   id: string;
-  ref: string;
-  client_id: string | null;
-  playbook_id: string | null;
+  reference: string;
+  client_name: string | null;
+  mo3amle_type: string | null;
+  summary: string | null;
   status: CaseStatus;
-  decision: CaseDecision | null;
-  subject: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }
@@ -41,7 +41,7 @@ export interface CheckRow {
 }
 
 export interface ExceptionRow {
-  id: string;
+  id?: string;
   case_id: string;
   check_id: string | null;
   route: ExceptionRoute;
@@ -58,7 +58,8 @@ export interface AgentEventRow {
 
 export interface PlaybookRef {
   name: string;
-  version: string | number;
+  /** null until playbook versions are stored with the case. */
+  version: string | number | null;
 }
 
 /** A case with everything the list needs, already joined and counted. */

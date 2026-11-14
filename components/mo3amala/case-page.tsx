@@ -102,7 +102,8 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
       <span dir="auto">{[detail.ref, detail.subjectLine].filter(Boolean).join(" · ")}</span>
       {detail.playbook && (
         <span dir="auto" className="text-sm">
-          {detail.playbook.name} · v{detail.playbook.version}
+          {detail.playbook.name}
+          {detail.playbook.version !== null && ` · v${detail.playbook.version}`}
         </span>
       )}
       {detail.isFixture && <Badge variant="outline">FAKE demo data</Badge>}
