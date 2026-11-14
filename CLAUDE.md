@@ -1,5 +1,6 @@
 # Mo3amale: AlphaHack paralegal agent
 @AGENTS.md
+@CONVENTIONS.md
 Takes one client case (a mo3amle: a paperwork transaction at a law office in Lebanon) from the morning queue to a verified archive. The mo3amle is NOT chosen yet: never hardcode one; read it from /config.
 
 ## Stack

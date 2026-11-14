@@ -42,3 +42,6 @@ next-env.d.ts
 
 # env template (names only) is committed
 !.env.example
+
+# superpowers plan workspaces (scratch)
+.superpowers/
