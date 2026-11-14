@@ -18,3 +18,11 @@ Next.js 16 (App Router, TS), React 19, Tailwind only (no other UI library), Supa
 6. audit_events is append-only. Schema changes go in a NEW migration file; never edit an applied one.
 
 Commands: `npm run dev` | `npm run typecheck` | `npm run lint` | `npm test` (needs SUPABASE_DB_URL)
+
+## UI (Hussein)
+- Style: "Calm legal minimal". LIGHT MODE ONLY: never add dark variants (`dark:` is disabled in app/globals.css).
+- Tokens (app/globals.css, used as Tailwind utilities): paper, paper-deep, surface, ink, ink-muted, line, line-strong, crimson, crimson-hover; semantic danger/warn/ok/lawyer/barry, each with a `-tint`; barry-fill (avatar only); shadow-float (floating layers only).
+- Crimson = primary actions + BLOCKED only. Barry colours = Barry only. All text pairs meet WCAG AA; focus uses the global :focus-visible outline.
+- Components: restyled shadcn/ui in /components/ui; product components in /components/mo3amala. Living style guide: /design.
+- dir="auto" on every element that holds user or Barry content (Input does it by default). UI chrome stays English.
+- Fonts: Inter (Latin) + IBM Plex Sans Arabic (Arabic) via next/font; stack order lives in globals.css.

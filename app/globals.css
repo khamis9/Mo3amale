@@ -1,26 +1,166 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Mo3amala design tokens: "Calm legal minimal". LIGHT MODE ONLY.
+ * The `dark` variant is bound to a class that is never applied, so any
+ * third-party `dark:` utility stays inert.
+ * Contrast (WCAG AA) checked for every text pairing listed beside the token.
+ */
+@custom-variant dark (&:is(.dark-mode-is-not-supported *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Neutrals */
+  --paper: #faf8f4;        /* page background */
+  --paper-deep: #f3f0ea;   /* subtle fills: tabs list, secondary button */
+  --surface: #ffffff;      /* cards, inputs, floating layers */
+  --ink: #17171c;          /* body text: 16.8:1 on paper */
+  --ink-muted: #62626d;    /* secondary text: >= 5.0:1 on paper, paper-deep, surface */
+  --line: #e6e2da;         /* hairline borders (decorative) */
+  --line-strong: #8f8a80;  /* control boundaries (inputs): 3.4:1 on surface */
+
+  /* Accent: primary actions + BLOCKED status */
+  --crimson: #d4204a;      /* white text on it: 5.1:1 */
+  --crimson-hover: #b81a3f;
+
+  /* Semantic: soft tint + strong text, each >= 4.5:1 text on its tint */
+  --danger: #a3173a;   --danger-tint: #fbeaee;   /* blocked / failed check */
+  --warn: #8a5300;     --warn-tint: #fdf3e1;     /* warning */
+  --ok: #19663f;       --ok-tint: #e8f4ec;       /* passed / resolved */
+  --lawyer: #2f5da8;   --lawyer-tint: #eaf0fa;   /* lawyer actions */
+  --barry: #85550f;    --barry-tint: #fbf1e2;    /* Barry only: text */
+  --barry-fill: #b7791f;                         /* Barry only: avatar body (graphic) */
+  --barry-face: #f6e3c1;
+  --barry-eye: #fffdf8;
+
+  /* shadcn/ui variable contract, mapped to the tokens above */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--crimson);
+  --primary-foreground: #ffffff;
+  --secondary: var(--paper-deep);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-deep);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--paper-deep);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--lawyer);   /* focus ring: 6.1:1 on paper */
+  --radius: 0.5rem;        /* 8px */
 }
 
 @theme inline {
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-crimson: var(--crimson);
+  --color-crimson-hover: var(--crimson-hover);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-ok: var(--ok);
+  --color-ok-tint: var(--ok-tint);
+  --color-lawyer: var(--lawyer);
+  --color-lawyer-tint: var(--lawyer-tint);
+  --color-barry: var(--barry);
+  --color-barry-tint: var(--barry-tint);
+  --color-barry-fill: var(--barry-fill);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* Real faces first: Inter covers Latin, Plex Arabic covers Arabic (each limited by
+     unicode-range). The next/font variables follow for metric-matched swap fallbacks;
+     their "Fallback" faces are Arial-based and would otherwise catch Arabic first. */
+  --font-sans: "Inter", "IBM Plex Sans Arabic", var(--font-inter), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Inter", "IBM Plex Sans Arabic", var(--font-inter), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+
+  /* The only shadow: floating layers (menus, sheets). */
+  --shadow-float: 0 12px 32px -16px rgb(23 23 28 / 0.22), 0 1px 2px rgb(23 23 28 / 0.06);
+
+  /* Barry motion. Always applied via `motion-safe:` so reduced motion = still. */
+  --animate-barry-blink: barry-blink 6s ease-in-out infinite;
+  --animate-barry-read: barry-read 2.4s ease-in-out infinite;
+  --animate-barry-dot: barry-dot 1.4s ease-in-out infinite;
+
+  @keyframes barry-blink {
+    0%, 92%, 100% { transform: scaleY(0); }
+    95% { transform: scaleY(1); }
+  }
+  @keyframes barry-read {
+    0%, 100% { transform: translate(-0.9px, 0.6px); }
+    50% { transform: translate(0.9px, 0.6px); }
+  }
+  @keyframes barry-dot {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  /* Visible keyboard focus everywhere. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
