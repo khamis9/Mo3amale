@@ -3,6 +3,7 @@
 
 import type { CaseStatus } from "../case-status.ts";
 import { fail, ok, type Result } from "../result.ts";
+import type { BriefRecord } from "./brief-record.ts";
 import type { CaseRecord, DocumentRecord, StageName } from "./stages/types.ts";
 
 export interface StageResultRow {
@@ -31,12 +32,15 @@ export interface CaseStore {
   /** Reversible status moves only (the DB refuses COMPLETED here). */
   advanceStatus(caseId: string, status: CaseStatus): Promise<Result<void>>;
   saveStageResult(row: StageResultRow): Promise<Result<void>>;
+  /** Saves the next brief version and its citations together; returns the brief id. */
+  saveBrief(caseId: string, runId: string, record: BriefRecord): Promise<Result<string>>;
   audit(caseId: string, eventType: string, detail: Record<string, unknown>): Promise<Result<void>>;
 }
 
 export interface MemoryStore extends CaseStore {
   runs: { id: string; modelLabel: string; totals: RunTotals | null }[];
   stageResults: StageResultRow[];
+  briefs: { id: string; caseId: string; runId: string; record: BriefRecord }[];
   audits: { eventType: string; detail: Record<string, unknown> }[];
   statusChanges: CaseStatus[];
   current(): CaseRecord;
@@ -53,6 +57,7 @@ export function createMemoryStore(seed: {
   const store: MemoryStore = {
     runs: [],
     stageResults: [],
+    briefs: [],
     audits: [],
     statusChanges: [],
     current: () => record,
@@ -87,6 +92,11 @@ export function createMemoryStore(seed: {
     async saveStageResult(row) {
       store.stageResults.push(row);
       return done;
+    },
+    async saveBrief(caseId, runId, record) {
+      const id = `brief-${store.briefs.length + 1}`;
+      store.briefs.push({ id, caseId, runId, record });
+      return ok(id);
     },
     async audit(_caseId, eventType, detail) {
       store.audits.push({ eventType, detail });

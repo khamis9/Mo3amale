@@ -239,3 +239,31 @@ test("stub playbook with all checks passing still never reaches READY", async ()
   assert.equal(r.value.outcome, "UNDETERMINED");
   assert.equal(store.current().status, "REVIEWING");
 });
+
+test("each run saves one brief whose body points only at its saved citations", async () => {
+  const { r, store } = await runOnPlaybook("active", "FAKE Marie");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(store.briefs.length, 1);
+  const saved = store.briefs[0];
+  assert.equal(saved.runId, store.runs[0].id);
+  const ids = new Set(saved.record.citations.map((c) => c.id));
+  const cited = [...saved.record.body.facts, ...saved.record.body.issues].flatMap((x) => x.citations);
+  assert.ok(cited.length > 0);
+  assert.ok(cited.every((id) => ids.has(id) && !/^c\d+$/.test(id)), "body cites database ids only");
+});
+
+test("a brief that cannot be saved fails the run, and the run is still closed", async () => {
+  const config = fakeConfig();
+  const respond = (req: LlmRequest) => (req.task === "read" ? READ : classifyAs("alpha"));
+  const documents = [doc("d1")];
+  const store = createMemoryStore({
+    case: fakeCase({ status: "QUEUED", summary: "FAKE note" }),
+    documents,
+    files: { [documents[0].storagePath as string]: new Uint8Array([1]) },
+  });
+  store.saveBrief = async () => ({ ok: false, error: "db down" });
+  const r = await runPipeline("case-1", { config, providers: [createFakeProvider((_m, req) => respond(req))], store });
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /db down/);
+  assert.ok(store.runs[0].totals, "run closed");
+});

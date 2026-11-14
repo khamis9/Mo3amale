@@ -97,6 +97,18 @@ export function createSupabaseCaseStore(): CaseStore {
       return err(res.error);
     },
 
+    async saveBrief(caseId, runId, record) {
+      // One transaction in Postgres: the brief and its citations land together or not at all.
+      const res = await db.rpc("save_brief", {
+        p_case_id: caseId,
+        p_run_id: runId,
+        p_body: record.body,
+        p_model: null, // built by code, not by a model
+        p_citations: record.citations,
+      });
+      return res.error ? fail(res.error.message) : ok(res.data as string);
+    },
+
     async audit(caseId, eventType, detail) {
       return err((await db.from("audit_events").insert({ case_id: caseId, event_type: eventType, detail })).error);
     },
