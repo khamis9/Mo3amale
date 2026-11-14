@@ -1,9 +1,10 @@
-// Loads /config once per run: pipeline.json, then exactly the category files it
+// Loads /config once per run: pipeline.json, legal-library.json, then exactly the category files it
 // lists. Anything else in the folder (e.g. mo3amle.example.json) is ignored.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
+import { articleIds, LegalLibrarySchema } from "../law/library.ts";
 import { fail, ok, type Result } from "../result.ts";
 import {
   LLM_TASKS,
@@ -25,6 +26,10 @@ export async function loadConfig(configDir: string): Promise<Result<LoadedConfig
     }
   }
 
+  const library = await readValidated(configDir, "legal-library.json", LegalLibrarySchema);
+  if (!library.ok) return library;
+  const known = articleIds(library.value);
+
   const categories: Record<string, Mo3amleConfig> = {};
   for (const slug of pipeline.value.categories) {
     const file = `mo3amle.${slug}.json`;
@@ -33,10 +38,14 @@ export async function loadConfig(configDir: string): Promise<Result<LoadedConfig
     if (category.value.key !== slug) {
       return fail(`${file}: key "${category.value.key}" must equal the slug "${slug}"`);
     }
+    // A typo in a link must fail loudly, not silently drop the rule from every brief.
+    for (const [check, article] of Object.entries(category.value.legal_basis)) {
+      if (!known.has(article)) return fail(`${file}: legal_basis "${check}" names "${article}", which is not in legal-library.json`);
+    }
     categories[slug] = category.value;
   }
 
-  return ok({ pipeline: pipeline.value, categories });
+  return ok({ pipeline: pipeline.value, categories, library: library.value });
 }
 
 async function readValidated<T>(dir: string, file: string, schema: z.ZodType<T>): Promise<Result<T>> {

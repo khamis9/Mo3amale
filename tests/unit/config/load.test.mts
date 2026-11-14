@@ -35,9 +35,11 @@ async function fixture(
   pipeline: unknown,
   categories: Record<string, unknown>,
   extra: Record<string, unknown> = {},
+  library: unknown = { schema_version: 2, sources: [] },
 ): Promise<string> {
   const dir = await mkdtemp(path.join(tmpdir(), "mo3amle-config-"));
   await writeFile(path.join(dir, "pipeline.json"), JSON.stringify(pipeline));
+  if (library !== null) await writeFile(path.join(dir, "legal-library.json"), JSON.stringify(library));
   for (const [slug, body] of Object.entries({ ...categories, ...extra })) {
     await writeFile(path.join(dir, `mo3amle.${slug}.json`), JSON.stringify(body));
   }
@@ -135,4 +137,36 @@ test("fails when a field has no sources", async () => {
 test("fails when two fields share a key", async () => {
   const alpha = withFields("alpha", [field("name", ["a"]), field("name", ["b"])]);
   await expectFail(await fixture(basePipeline(), { alpha, beta: baseCategory("beta") }), /unique/);
+});
+
+const fakeLibrary = {
+  schema_version: 2,
+  sources: [{
+    id: "FAKE-src", title: "FAKE text, not law", official_url: "https://example.invalid/FAKE", retrieved_on: "2026-11-01",
+    sha256: "a".repeat(64), reviewed_by: null, reviewed_on: null, effective_from: null, effective_until: null,
+    articles: [{ id: "FAKE-src:1", number: "1", text: "FAKE article text." }],
+  }],
+};
+
+test("loads the legal library next to the playbooks", async () => {
+  const r = await loadConfig(await fixture(basePipeline(), both(), {}, fakeLibrary));
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.library.sources[0].articles[0].id, "FAKE-src:1");
+});
+
+test("fails naming the file when legal-library.json is missing", async () => {
+  await expectFail(await fixture(basePipeline(), both(), {}, null), /legal-library\.json/);
+});
+
+test("a playbook may link a check to a library article", async () => {
+  const alpha = { ...baseCategory("alpha"), legal_basis: { "required_document:death-record": "FAKE-src:1" } };
+  const r = await loadConfig(await fixture(basePipeline(), { alpha, beta: baseCategory("beta") }, {}, fakeLibrary));
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.categories.alpha.legal_basis["required_document:death-record"], "FAKE-src:1");
+  assert.deepEqual(r.value.categories.beta.legal_basis, {});
+});
+
+test("fails when a playbook links a check to an article the library does not have", async () => {
+  const alpha = { ...baseCategory("alpha"), legal_basis: { "required_document:death-record": "invented:9" } };
+  await expectFail(await fixture(basePipeline(), { alpha, beta: baseCategory("beta") }, {}, fakeLibrary), /invented:9/);
 });

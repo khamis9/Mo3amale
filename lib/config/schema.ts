@@ -2,6 +2,7 @@
 // never in code: adding a category = adding a slug + a mo3amle.<slug>.json.
 
 import { z } from "zod";
+import type { LegalLibrary } from "../law/library.ts";
 
 export const LLM_TASKS = ["read", "classify", "extract"] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
@@ -100,6 +101,9 @@ export const Mo3amleConfigSchema = z
           .refine((fs) => new Set(fs.map((f) => f.key)).size === fs.length, "field keys must be unique"),
       })
       .strict(),
+    // Check key (e.g. "required_document:death-record") -> legal library article id.
+    // The brief shows a rule for an issue only through this link. Never filled from memory.
+    legal_basis: z.record(z.string().min(1), z.string().min(1)).default({}),
   })
   .strict();
 
@@ -109,4 +113,5 @@ export type Mo3amleConfig = z.infer<typeof Mo3amleConfigSchema>;
 export interface LoadedConfig {
   pipeline: PipelineConfig;
   categories: Record<string, Mo3amleConfig>;
+  library: LegalLibrary;
 }
