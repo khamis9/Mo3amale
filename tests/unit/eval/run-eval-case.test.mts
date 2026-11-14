@@ -3,40 +3,28 @@
 // It proves config, stages and labels agree; it says nothing about model quality.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { loadConfig } from "../../../lib/config/load.ts";
 import type { LoadedConfig } from "../../../lib/config/schema.ts";
 import { loadExpected, loadFakeBundle } from "../../../lib/eval/bundle.ts";
 import { evalCase } from "../../../lib/eval/run-eval-case.ts";
 import { createLlmClient } from "../../../lib/llm/client.ts";
-import { createFakeProvider } from "../../../lib/llm/fake.ts";
-import type { LlmRequest } from "../../../lib/llm/types.ts";
+import { createTranscriptProvider } from "../../../lib/eval/transcript-provider.ts";
+import type { LlmProvider } from "../../../lib/llm/types.ts";
 
 const CASES = path.join(process.cwd(), "cases");
-const LABEL_TO_KEY: Record<string, string> = {
-  "Deceased name": "deceased_name",
-  "Registry identifier": "registry_id",
-  "Date of death": "death_date",
-  "Applicant name": "applicant_name",
-};
-
-/** Answers an extract request from cases/<ref>/<kind>.transcript.txt. */
-function transcriptReader(reference: string, misread: Record<string, string> = {}) {
-  return (_model: string, req: LlmRequest) => {
-    const file = (req.attachments?.[0].name ?? "").replace(/\.png$/, ".transcript.txt");
-    const lines = readFileSync(path.join(CASES, reference, file), "utf8").split(/\r?\n/);
-    const seen: Record<string, string> = {};
-    for (const line of lines) {
-      const m = /^([A-Za-z ]+): (.+)$/.exec(line.trim());
-      if (m && LABEL_TO_KEY[m[1]] && !m[2].startsWith("[")) seen[LABEL_TO_KEY[m[1]]] = misread[LABEL_TO_KEY[m[1]]] ?? m[2];
-    }
-    const keys = (JSON.parse(req.prompt.slice(req.prompt.indexOf("{"))) as { fields: { key: string }[] }).fields.map((f) => f.key);
-    return JSON.stringify({
-      fields: Object.fromEntries(
-        keys.map((k) => [k, seen[k] ? { value: seen[k], page: 1, quote: seen[k] } : { value: null, page: null, quote: null }]),
-      ),
-    });
+/** The shared scripted reader, optionally misreading some fields (the value only). */
+function transcriptReader(reference: string, misread: Record<string, string> = {}): LlmProvider {
+  const inner = createTranscriptProvider(CASES, { reference, category: "inheritance_deed" });
+  return {
+    ...inner,
+    async generate(model, max, req) {
+      const r = await inner.generate(model, max, req);
+      if (!r.ok || req.task !== "extract") return r;
+      const answer = JSON.parse(r.value.text) as { fields: Record<string, { value: string | null }> };
+      for (const [k, v] of Object.entries(misread)) if (answer.fields[k]?.value) answer.fields[k] = { ...answer.fields[k], value: v };
+      return { ...r, value: { ...r.value, text: JSON.stringify(answer) } };
+    },
   };
 }
 
@@ -45,10 +33,10 @@ async function run(reference: string, misread: Record<string, string> = {}) {
   assert.ok(config.ok, config.ok ? "" : config.error);
   // Route every task to the scripted reader; keep the real playbooks.
   const tasks = Object.fromEntries(
-    Object.entries(config.value.pipeline.llm.tasks).map(([t, cfg]) => [t, { ...cfg, provider: "fake" }]),
+    Object.entries(config.value.pipeline.llm.tasks).map(([t, cfg]) => [t, { ...cfg, provider: "scripted" }]),
   ) as LoadedConfig["pipeline"]["llm"]["tasks"];
   const loaded: LoadedConfig = { ...config.value, pipeline: { ...config.value.pipeline, llm: { ...config.value.pipeline.llm, tasks } } };
-  const client = createLlmClient(loaded.pipeline, [createFakeProvider(transcriptReader(reference, misread), ["image/png"])], () => {});
+  const client = createLlmClient(loaded.pipeline, [transcriptReader(reference, misread)], () => {});
   assert.ok(client.ok);
   const bundle = await loadFakeBundle(CASES, reference);
   const expected = await loadExpected(CASES, reference);
