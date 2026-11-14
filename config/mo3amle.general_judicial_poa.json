@@ -1,0 +1,21 @@
+{
+  "key": "general_judicial_poa",
+  "version": 1,
+  "status": "stub",
+  "display_name": {
+    "en": "General judicial power of attorney",
+    "ar": "وكالة عامة قضائية"
+  },
+  "description": "A client authorises a lawyer to represent them generally before courts and authorities.",
+  "authority": null,
+  "required_documents": [],
+  "fee_rules": {
+    "currency": null,
+    "source": null,
+    "items": []
+  },
+  "output_form": {
+    "form_name": null,
+    "fields": []
+  }
+}

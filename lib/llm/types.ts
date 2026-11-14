@@ -1,0 +1,56 @@
+// The provider-agnostic LLM contract. Pipeline code depends only on LlmClient;
+// each provider (Anthropic, fake, ...) implements LlmProvider.
+
+import type { LlmTask } from "../config/schema.ts";
+import type { Result } from "../result.ts";
+
+export interface LlmAttachment {
+  name: string;
+  mimeType: string;
+  data: Uint8Array;
+}
+
+export interface LlmRequest {
+  task: LlmTask;
+  system: string;
+  prompt: string;
+  attachments?: LlmAttachment[];
+}
+
+export interface LlmUsage {
+  provider: string;
+  model: string;
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number;
+}
+
+/** How a billed call ended. Anything but "end" becomes a failure after usage is counted. */
+export type LlmStop = "end" | "truncated" | "refusal";
+
+/** Failure codes callers may branch on. */
+export const LLM_ERROR_CODES = {
+  rejectedInput: "rejected_input", // the provider refused this input (corrupt file, too large); not an outage
+  truncated: "truncated",
+  refusal: "refusal",
+} as const;
+
+export interface LlmProvider {
+  name: string;
+  supportedMimeTypes: readonly string[];
+  /** Returns ok for every billed call (with its stop), fail only for unbilled errors. */
+  generate(
+    model: string,
+    maxOutputTokens: number,
+    req: LlmRequest,
+  ): Promise<Result<{ text: string; tokensIn: number; tokensOut: number; stop?: LlmStop }>>;
+}
+
+export interface LlmClient {
+  /** Runs the request on the task's configured provider/model and reports usage. */
+  generate(req: LlmRequest): Promise<Result<{ text: string; usage: LlmUsage }>>;
+  /** Whether the task's provider accepts this attachment type. */
+  supports(task: LlmTask, mimeType: string): boolean;
+  /** Distinct "provider:model" pairs across tasks, sorted, comma-joined (for the runs row). */
+  modelLabel(): string;
+}

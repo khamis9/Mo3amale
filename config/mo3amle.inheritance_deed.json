@@ -1,0 +1,21 @@
+{
+  "key": "inheritance_deed",
+  "version": 1,
+  "status": "stub",
+  "display_name": {
+    "en": "Inheritance deed",
+    "ar": "حصر إرث"
+  },
+  "description": "Establishing who the heirs of a deceased person are and their shares.",
+  "authority": null,
+  "required_documents": [],
+  "fee_rules": {
+    "currency": null,
+    "source": null,
+    "items": []
+  },
+  "output_form": {
+    "form_name": null,
+    "fields": []
+  }
+}

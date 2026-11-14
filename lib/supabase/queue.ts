@@ -1,19 +1,8 @@
 import "server-only";
-import { createServiceClient } from "./server";
+import { createServiceClient } from "./server.ts";
+import type { CaseStatus } from "../case-status.ts";
 
-export const CASE_STATUSES = [
-  "QUEUED",
-  "REVIEWING",
-  "NEEDS_CLARIFICATION",
-  "READY_TO_DRAFT",
-  "AWAITING_APPROVAL",
-  "AWAITING_PAYMENT",
-  "ARCHIVING",
-  "COMPLETED",
-  "BLOCKED",
-] as const;
-
-export type CaseStatus = (typeof CASE_STATUSES)[number];
+export { CASE_STATUSES, type CaseStatus } from "../case-status.ts";
 
 export interface QueueCase {
   id: string;

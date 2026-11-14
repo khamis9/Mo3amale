@@ -1,0 +1,21 @@
+{
+  "key": "partition_contract",
+  "version": 1,
+  "status": "stub",
+  "display_name": {
+    "en": "Partition contract",
+    "ar": "عقد مقاسمة"
+  },
+  "description": "Co-owners divide a jointly owned property between themselves.",
+  "authority": null,
+  "required_documents": [],
+  "fee_rules": {
+    "currency": null,
+    "source": null,
+    "items": []
+  },
+  "output_form": {
+    "form_name": null,
+    "fields": []
+  }
+}
