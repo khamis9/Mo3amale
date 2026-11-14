@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { AppShell } from "./app-shell"
 import { ApprovalsWaitingLink } from "./approvals-waiting-link"
 import { BarryAvatar } from "./barry-avatar"
+import { BarryRunPanel, RunBarryButton } from "./barry-run-panel"
 import { BarryStatusLine } from "./barry-status-line"
 import { BriefPane } from "./brief-pane"
 import { ChatPane } from "./chat-pane"
@@ -19,6 +20,7 @@ import { DocumentsList } from "./documents-list"
 import { EmptyState } from "./empty-state"
 import { PageHeader } from "./page-header"
 import { StatusPill } from "./status-pill"
+import { useBarryRun } from "./use-barry-run"
 import { useCaseDetail } from "./use-case-data"
 import { humanize, readinessOf } from "@/lib/queries/derive.ts"
 import type { AgentEventRow, CaseDetail, DocumentRow } from "@/lib/queries/types.ts"
@@ -96,6 +98,7 @@ function statusText(event: AgentEventRow | null): string {
 
 function CaseWorkspace({ detail }: { detail: CaseDetail }) {
   const [openDoc, setOpenDoc] = useState<DocumentRow | null>(null)
+  const run = useBarryRun(detail.id)
   const readiness = readinessOf(detail.decision, detail.status)
   const description = (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -137,12 +140,17 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
               </SheetContent>
             </Sheet>
             {!detail.isFixture && <ApprovalsWaitingLink caseId={detail.id} />}
+            {!detail.isFixture && <RunBarryButton run={run} />}
           </>
         }
       />
 
       <div className="mt-5">
-        <BarryStatusLine active={detail.status === "REVIEWING"}>{statusText(detail.latestEvent)}</BarryStatusLine>
+        {detail.isFixture ? (
+          <BarryStatusLine active={false}>{statusText(detail.latestEvent)}</BarryStatusLine>
+        ) : (
+          <BarryRunPanel run={run} idleText={statusText(detail.latestEvent)} />
+        )}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_360px]">

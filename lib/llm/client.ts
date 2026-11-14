@@ -50,6 +50,9 @@ export function createLlmClient(
       if (stop === "refusal") return fail(`${provider.name}: model declined the request`, LLM_ERROR_CODES.refusal);
       return ok({ text: res.value.text, usage });
     },
+    invalidOutputRetries(task) {
+      return route(task).provider.invalidOutputRetries ?? 0;
+    },
     supports(task, mimeType) {
       return route(task).provider.supportedMimeTypes.includes(mimeType);
     },
