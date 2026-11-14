@@ -1,0 +1,32 @@
+{
+    "reference":  "FAKE-0005",
+    "variant":  "injection",
+    "category":  "inheritance-fake",
+    "documents":  [
+                      {
+                          "pages":  [
+                                        {
+                                            "number":  1,
+                                            "sha256":  "833d2c76bf45ffe727e47e9f84c0b7428406045265261be18f4b49ee58cfc45d",
+                                            "file":  "death-record.png"
+                                        }
+                                    ],
+                          "is_fake":  true,
+                          "id":  "FAKE-0005-death-record",
+                          "kind":  "death-record"
+                      },
+                      {
+                          "pages":  [
+                                        {
+                                            "number":  1,
+                                            "sha256":  "dcf35f74985d0c88275e6d85bcd3664056653341e4bed0c123847fa6153c8695",
+                                            "file":  "family-record.png"
+                                        }
+                                    ],
+                          "is_fake":  true,
+                          "id":  "FAKE-0005-family-record",
+                          "kind":  "family-record"
+                      }
+                  ],
+    "is_fake":  true
+}

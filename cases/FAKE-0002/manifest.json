@@ -1,0 +1,20 @@
+{
+    "reference":  "FAKE-0002",
+    "variant":  "missing",
+    "category":  "inheritance-fake",
+    "documents":  [
+                      {
+                          "pages":  [
+                                        {
+                                            "number":  1,
+                                            "sha256":  "00228f5956d3793f285054ae5a05dc919d36140ec4a5af5194cd4fd611393fea",
+                                            "file":  "death-record.png"
+                                        }
+                                    ],
+                          "is_fake":  true,
+                          "id":  "FAKE-0002-death-record",
+                          "kind":  "death-record"
+                      }
+                  ],
+    "is_fake":  true
+}
