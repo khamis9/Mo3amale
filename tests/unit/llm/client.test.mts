@@ -23,6 +23,24 @@ test("routes the task to its configured provider and model", async () => {
   assert.deepEqual(models, ["m-read", "m-classify"]);
 });
 
+test("hands the provider the task's model, output limit and temperature from config", async () => {
+  const calls: unknown[] = [];
+  const provider: LlmProvider = {
+    name: "fake",
+    supportedMimeTypes: [],
+    async generate(call) {
+      calls.push(call);
+      return { ok: true, value: { text: "x", tokensIn: 1, tokensOut: 1 } };
+    },
+  };
+  const pipeline = fakePipeline();
+  pipeline.llm.tasks.classify.temperature = 0.3;
+  const created = createLlmClient(pipeline, [provider], () => {});
+  assert.ok(created.ok);
+  await created.value.generate({ task: "classify", system: "s", prompt: "p" });
+  assert.deepEqual(calls, [{ model: "m-classify", maxOutputTokens: 100, temperature: 0.3 }]);
+});
+
 test("computes cost from pricing", async () => {
   const { client } = setup();
   const r = await client.generate({ task: "read", system: "s", prompt: "p" });
@@ -73,7 +91,7 @@ test("a provider that stops early still reports its billed usage, then fails wit
 });
 
 test("modelLabel lists distinct provider:model pairs", () => {
-  assert.equal(setup().client.modelLabel(), "fake:m-classify,fake:m-extract,fake:m-read");
+  assert.equal(setup().client.modelLabel(), "fake:m-agent,fake:m-classify,fake:m-extract,fake:m-read,fake:m-transcribe");
 });
 
 test("supports() reflects the task's provider mime types", () => {

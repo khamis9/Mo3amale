@@ -18,7 +18,7 @@ import { loadConfig } from "../../lib/config/load.ts";
 import { loadFakeBundle } from "../../lib/eval/bundle.ts";
 import { testConfig } from "../../lib/eval/test-config.ts";
 import { createTranscriptProvider } from "../../lib/eval/transcript-provider.ts";
-import { createGroqProvider } from "../../lib/llm/groq.ts";
+import { liveProviders } from "../../lib/llm/providers.ts";
 import { createOutboxChannel } from "../../lib/messaging/channel.ts";
 import { sendApproved } from "../../lib/messaging/send-approved.ts";
 import type { Result } from "../../lib/result.ts";
@@ -88,7 +88,7 @@ async function runCase(body: z.infer<typeof RunBody>): Promise<Result<unknown>> 
     scripted: body.scripted,
     confirmPlaybook: body.confirmPlaybook ? bundle.value.category : null,
   });
-  const providers = [createGroqProvider(), createTranscriptProvider(CASES, bundle.value)];
+  const providers = [...liveProviders(), createTranscriptProvider(CASES, bundle.value)];
   return runPipeline(await caseIdFor(body.reference), { config, providers, store: createSupabaseCaseStore() });
 }
 

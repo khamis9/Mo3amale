@@ -12,8 +12,8 @@ export function createFakeProvider(
   return {
     name: "fake",
     supportedMimeTypes,
-    async generate(model, _maxOutputTokens, req) {
-      const answer = respond(model, req);
+    async generate(call, req) {
+      const answer = respond(call.model, req);
       if (answer instanceof Error) return fail(answer.message, (answer as Error & { code?: string }).code);
       return ok({ text: answer, tokensIn: 10, tokensOut: 5 });
     },

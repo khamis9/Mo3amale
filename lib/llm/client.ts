@@ -28,7 +28,10 @@ export function createLlmClient(
       const { cfg, provider } = route(req.task);
       let res;
       try {
-        res = await provider.generate(cfg.model, cfg.max_output_tokens, req);
+        res = await provider.generate(
+          { model: cfg.model, maxOutputTokens: cfg.max_output_tokens, temperature: cfg.temperature },
+          req,
+        );
       } catch (err) {
         onUnknownUsage(); // an adapter that throws gave us no billing facts either
         return fail(`${provider.name}: ${err instanceof Error ? err.message : String(err)}`);
