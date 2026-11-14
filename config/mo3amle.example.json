@@ -1,0 +1,39 @@
+{
+  "_comment": "PLACEHOLDER TEMPLATE. The mo3amle is not chosen yet. Copy to config/mo3amle.<key>.json and fill from the office's real, dated procedure. Never invent fees: leave amount null until sourced.",
+  "key": "<mo3amle-key>",
+  "display_name": { "en": "<English name>", "ar": "<Arabic name>" },
+  "authority": "<issuing office or directorate>",
+  "required_documents": [
+    {
+      "kind": "<document-kind>",
+      "label": "<what the client must provide>",
+      "original_required": null,
+      "copies": null,
+      "conditions": "<when this document is required>"
+    }
+  ],
+  "fee_rules": {
+    "currency": "<currency code>",
+    "source": "<where this fee schedule comes from and the date it was checked>",
+    "items": [
+      {
+        "id": "<fee-id>",
+        "label": "<fee label>",
+        "amount": null,
+        "condition": "<when this fee applies>"
+      }
+    ]
+  },
+  "output_form": {
+    "form_name": "<official form name>",
+    "fields": [
+      {
+        "key": "<field_key>",
+        "label": "<label as printed on the form>",
+        "source": "<document kind or 'client'>",
+        "required": true,
+        "format": "<text | date | id_number | amount>"
+      }
+    ]
+  }
+}
