@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { getBrowserSupabase } from "@/app/_lib/supabase-browser"
+import { getBrief } from "@/lib/queries/brief.ts"
+import type { BriefView } from "@/lib/queries/brief-types.ts"
 import { getCaseDetail, listCases } from "@/lib/queries/cases.ts"
-import { FIXTURE_DETAIL, FIXTURE_LIST_ITEM, fixturesEnabled } from "@/lib/queries/fixture.ts"
+import { FIXTURE_BRIEF, FIXTURE_DETAIL, FIXTURE_LIST_ITEM, fixturesEnabled } from "@/lib/queries/fixture.ts"
 import type { CaseDetail, CaseListItem } from "@/lib/queries/types.ts"
 import type { Result } from "@/lib/result"
 
@@ -102,5 +104,15 @@ export function useCaseDetail(id: string) {
       { table: "agent_events", filter: `case_id=eq.${id}` },
     ],
     `case-${id}`
+  )
+}
+
+/** Latest brief of a case (null while Barry has not written one), refreshed when briefs or citations change. */
+export function useBrief(caseId: string) {
+  return useLive<BriefView | null>(
+    (sb) => getBrief(sb, caseId),
+    () => (fixturesEnabled() && caseId === FIXTURE_BRIEF.caseId ? FIXTURE_BRIEF : null),
+    [{ table: "briefs", filter: `case_id=eq.${caseId}` }, { table: "citations" }],
+    `brief-${caseId}`
   )
 }

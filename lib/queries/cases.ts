@@ -27,7 +27,7 @@ interface DbError {
 }
 
 /** A table that does not exist yet counts as "nothing", not as a failure. */
-function isMissingTable(error: DbError): boolean {
+export function isMissingTable(error: DbError): boolean {
   return error.code === "PGRST205" || error.code === "42P01" || /could not find the table|does not exist/i.test(error.message);
 }
 

@@ -149,7 +149,7 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
           <ChecksPane checks={detail.checks} exceptions={detail.exceptions} />
         </div>
         <div className="min-w-0">
-          <BriefPane caseId={detail.id} />
+          <BriefPane caseId={detail.id} documents={detail.documents} caseStatus={detail.status} />
         </div>
         <div className="hidden min-w-0 xl:block">
           <ChatPane caseId={detail.id} />
