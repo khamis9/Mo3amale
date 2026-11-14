@@ -150,3 +150,16 @@ test("write_memo checks its citations; redline flags passages that aren't in the
   assert.deepEqual(red.edits.map((e) => e.found), [true, false]);
   assert.equal(red.document, "sale.png");
 });
+
+test("the calculators run through the loop; bad input is corrected, a legal impossibility is reported", async () => {
+  const { ask } = setup([
+    tool("compute_shares", { heirs: [{ name: "A", fixed: "1/2", residuary_parts: 0 }, { name: "B", fixed: null, residuary_parts: 1 }], total_units: 2400, rule: "FAKE rule" }),
+    tool("compute_shares", { heirs: [{ name: "A", fixed: "2/3", residuary_parts: 0 }, { name: "B", fixed: "1/2", residuary_parts: 0 }], total_units: null, rule: "FAKE rule" }),
+    tool("compute_deadline", { from: "2026-11-15", amount: 15, unit: "days", rule: "FAKE rule" }),
+    answer("Done."),
+  ]);
+  const r = await ask("Split the estate and tell me the deadline");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.value.steps.map((s) => s.ok), [true, false, true]);
+  assert.match(r.value.steps[1].error ?? "", /more than the whole estate/);
+});
