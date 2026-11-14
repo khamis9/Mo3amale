@@ -9,7 +9,8 @@ import { fail, ok, type Result } from "../result.ts";
 import { decideOutcome, type Outcome } from "./outcome.ts";
 import { classifyStage } from "./stages/classify.ts";
 import { readStage } from "./stages/read.ts";
-import { briefStage, checkStage, draftStage, extractStage, investigateStage } from "./stages/stubs.ts";
+import { extractStage } from "./stages/extract.ts";
+import { briefStage, checkStage, draftStage, investigateStage } from "./stages/stubs.ts";
 import type { CaseState, RunContext, Stage, StageName, StageResults } from "./stages/types.ts";
 import type { CaseStore } from "./store.ts";
 

@@ -37,10 +37,20 @@ export interface ReadDocument {
   summary: string; // "" when unreadable
 }
 
+/** One field as seen on one document. value null = the model found nothing there.
+ *  documentId is our own metadata, never model output. Never means "verified". */
+export interface ExtractedField {
+  key: string;
+  value: string | null;
+  documentId: string;
+  page: number | null; // 1-based; null with value
+  quote: string | null; // verbatim evidence; null with value
+}
+
 export interface StageDataMap {
   read: { documents: ReadDocument[] };
   classify: { category: string; rawCategory: string | null; confidence: number; reason: string };
-  extract: { fields: { key: string; value: string | null; documentId: string | null; confidence: number }[] };
+  extract: { fields: ExtractedField[]; skipped: { documentId: string; reason: string }[] };
   check: { checks: { key: string; status: "pass" | "warn" | "fail" }[] };
   investigate: { exceptions: { checkKey: string; route: "auto" | "client" | "lawyer" }[] };
   brief: { sections: { heading: string; body: string }[] };

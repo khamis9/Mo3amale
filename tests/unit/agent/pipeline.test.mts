@@ -173,3 +173,28 @@ test("the audit trail ends with pipeline_finished carrying runId, outcome and ca
   assert.equal(last?.eventType, "pipeline_finished");
   assert.deepEqual(last?.detail, { runId: r.value.runId, outcome: "UNDETERMINED", category: "alpha" });
 });
+
+test("a playbook with fields: extract runs for real, the case still is not READY (check is a stub)", async () => {
+  const config = fakeConfig();
+  config.categories.alpha.output_form.fields = [
+    { key: "deceased_name", label: "Deceased", sources: ["death-record"], required: true, format: "text" },
+  ];
+  const extracted = JSON.stringify({ fields: { deceased_name: { value: "FAKE Marie", page: 1, quote: "FAKE Marie" } } });
+  const respond = (req: LlmRequest) =>
+    req.task === "read" ? READ : req.task === "extract" ? extracted : classifyAs("alpha");
+  const provider = createFakeProvider((_m, req) => respond(req));
+  const documents = [doc("d1", { kind: "death-record" })];
+  const store = createMemoryStore({
+    case: fakeCase({ status: "QUEUED", summary: "FAKE note" }),
+    documents,
+    files: { [documents[0].storagePath as string]: new Uint8Array([1]) },
+  });
+  const r = await runPipeline("case-1", { config, providers: [provider], store });
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.stages.find((s) => s.name === "extract")?.status, "done");
+  assert.equal(r.value.outcome, "UNDETERMINED");
+  const saved = store.stageResults.find((s) => s.stage === "extract");
+  assert.deepEqual((saved?.data as { fields: unknown[] }).fields, [
+    { key: "deceased_name", value: "FAKE Marie", documentId: "d1", page: 1, quote: "FAKE Marie" },
+  ]);
+});

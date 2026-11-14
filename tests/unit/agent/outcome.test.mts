@@ -7,7 +7,7 @@ const classify = (category: string): StageResults["classify"] => ({
   status: "done",
   data: { category, rawCategory: category, confidence: 0.9, reason: "r" },
 });
-const extract = (status: StageStatus): StageResults["extract"] => ({ status, data: { fields: [] } });
+const extract = (status: StageStatus): StageResults["extract"] => ({ status, data: { fields: [], skipped: [] } });
 const check = (status: StageStatus, statuses: ("pass" | "warn" | "fail")[] = []): StageResults["check"] => ({
   status,
   data: { checks: statuses.map((s, i) => ({ key: `k${i}`, status: s })) },

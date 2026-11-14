@@ -24,6 +24,25 @@ export function buildReadPrompt(doc: DocumentRecord): string {
   return `Read the attached document (file name: ${doc.fileName ?? "unknown"}) and answer in the JSON format.`;
 }
 
+export const EXTRACT_SYSTEM = [
+  "You are Barry, a careful paralegal assistant at a Lebanese law office.",
+  "You are given one scanned document from a client file and a list of fields to copy from it.",
+  UNTRUSTED_NOTICE,
+  "Copy only what is visibly written. Never infer, complete or correct a value, and never decide anything legal.",
+  "Answer with one JSON object and nothing else, with exactly one key, fields, holding every requested key:",
+  '{"fields": {"<key>": {"value": string or null, "page": integer or null, "quote": string or null}}}',
+  "If a field is absent or unreadable, set value, page and quote all to null.",
+  "Otherwise give its 1-based page and a verbatim quote from the document that shows the value.",
+  "Keep names in their original spelling, including any FAKE prefix. Write dates as YYYY-MM-DD only if fully legible.",
+].join("\n");
+
+/** The user message for one document: the fields to copy, as JSON after the instruction. */
+export function buildExtractPrompt(fields: { key: string; label: string }[]): string {
+  return `Copy these fields from the attached document. Answer in the JSON format.\n${JSON.stringify({
+    fields: fields.map((f) => ({ key: f.key, label: f.label })),
+  })}`;
+}
+
 export const CLASSIFY_SYSTEM = [
   "You are Barry, a careful paralegal assistant at a Lebanese law office.",
   "Decide which kind of transaction (mo3amle) a client file is, using only the evidence given.",
