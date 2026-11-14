@@ -163,3 +163,30 @@ test("the calculators run through the loop; bad input is corrected, a legal impo
   assert.deepEqual(r.value.steps.map((s) => s.ok), [true, false, true]);
   assert.match(r.value.steps[1].error ?? "", /more than the whole estate/);
 });
+
+test("propose_playbook turns Barry's checklist into a valid stub playbook, and never overwrites one", async () => {
+  const { ask } = setup([
+    tool("propose_playbook", { slug: "heirs_property_sale", name_en: "Sale by heirs", name_ar: "بيع عقار ورثة", description: "FAKE: heirs sell a property they inherited." }),
+    tool("build_checklist", {
+      matter: "FAKE sale by heirs",
+      items: [
+        { requirement: "Inheritance deed", kind: "document", why: "Proves who the heirs are", article_id: null },
+        { requirement: "Every heir agrees to sell", kind: "fact", why: "All co-owners must consent", article_id: null },
+      ],
+    }),
+    tool("propose_playbook", { slug: "alpha", name_en: "Alpha", name_ar: "ألفا", description: "FAKE: an existing office playbook." }),
+    tool("propose_playbook", { slug: "heirs_property_sale", name_en: "Sale by heirs", name_ar: "بيع عقار ورثة", description: "FAKE: heirs sell a property they inherited." }),
+    answer("Proposed."),
+  ]);
+  const r = await ask("Make this our standard for heir sales");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.value.steps.map((s) => s.ok), [false, true, false, true]);
+  assert.match(r.value.steps[0].error ?? "", /build_checklist first/);
+  assert.match(r.value.steps[2].error ?? "", /already has a playbook/);
+  const p = r.value.artifacts.find((a) => a.kind === "playbook_proposal");
+  assert.ok(p?.kind === "playbook_proposal");
+  assert.equal(p.playbook.status, "stub"); // never active until a lawyer confirms it
+  assert.equal(p.file, "config/mo3amle.heirs_property_sale.json");
+  assert.deepEqual(p.playbook.required_documents.map((d) => [d.kind, d.label]), [["inheritance-deed", "Inheritance deed"]]);
+  assert.deepEqual(p.leftOut, ["Every heir agrees to sell"]);
+});

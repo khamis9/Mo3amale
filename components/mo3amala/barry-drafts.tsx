@@ -72,3 +72,36 @@ export function RedlineCard({ redline }: { redline: Redline }) {
     </section>
   )
 }
+
+type Proposal = Extract<Artifact, { kind: "playbook_proposal" }>
+
+/** A playbook Barry proposes from his checklist. It becomes office practice only once a lawyer adds it to /config. */
+export function PlaybookProposalCard({ proposal }: { proposal: Proposal }) {
+  const json = JSON.stringify(proposal.playbook, null, 2)
+  const copy = () => void navigator.clipboard?.writeText(json).catch(() => {})
+  return (
+    <section aria-label="Proposed playbook" className="flex flex-col gap-3">
+      <div>
+        <h3 className="text-sm font-semibold text-ink">
+          Proposed office playbook: <span dir="auto">{proposal.playbook.display_name.en} ({proposal.playbook.display_name.ar})</span>
+        </h3>
+        <p className="text-[13px] text-ink-muted">
+          Built from Barry&apos;s checklist. Nothing changes until a lawyer approves it and it is saved as <code className="font-mono">{proposal.file}</code>, with its slug added to pipeline.json.
+        </p>
+      </div>
+      <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-ink">
+        {proposal.playbook.required_documents.map((d) => <li key={d.kind} dir="auto">{d.label}</li>)}
+      </ul>
+      {proposal.leftOut.length > 0 && (
+        <p className="text-[13px] text-ink-muted">Not in the playbook format yet: {proposal.leftOut.join("; ")}.</p>
+      )}
+      <details className="rounded-lg border border-line bg-paper">
+        <summary className="cursor-pointer px-3 py-2 text-[13px] text-ink">Show the file</summary>
+        <div className="flex flex-col gap-2 px-3 pb-3">
+          <pre className="max-h-80 overflow-auto rounded-md bg-surface p-3 font-mono text-xs text-ink">{json}</pre>
+          <button type="button" onClick={copy} className="w-fit rounded-md border border-line px-2.5 py-1 text-xs text-ink hover:border-ink/45">Copy</button>
+        </div>
+      </details>
+    </section>
+  )
+}

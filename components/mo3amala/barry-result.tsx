@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { AskSummary } from "@/lib/agent/loop"
 import type { PaperReview } from "@/lib/drafts/paper.ts"
 import { BarryAnswer } from "./barry-answer"
-import { MemoCard, RedlineCard } from "./barry-drafts"
+import { MemoCard, PlaybookProposalCard, RedlineCard } from "./barry-drafts"
 import { BarrySteps } from "./barry-steps"
 import { LegalPaper } from "./legal-paper"
 
@@ -37,6 +37,7 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
   const message = summary.artifacts.find((a) => a.kind === "client_message")
   const memo = summary.artifacts.find((a) => a.kind === "memo")
   const redline = summary.artifacts.find((a) => a.kind === "redline")
+  const proposal = summary.artifacts.find((a) => a.kind === "playbook_proposal")
   const onReview = (key: string, value: true | string | null) =>
     setReview((prev) => {
       const next = { ...prev }
@@ -50,7 +51,7 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
       <TabsList variant="line">
         <TabsTrigger value="answer">Answer</TabsTrigger>
         <TabsTrigger value="work">How I worked · {summary.steps.length}</TabsTrigger>
-        <TabsTrigger value="draft" disabled={!paper && !message && !memo && !redline}>Drafts</TabsTrigger>
+        <TabsTrigger value="draft" disabled={!paper && !message && !memo && !redline && !proposal}>Drafts</TabsTrigger>
       </TabsList>
       <TabsContent value="answer" className="pt-3">
         <BarryAnswer summary={summary} onOpenDraft={() => setTab("draft")} />
@@ -65,6 +66,7 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
         {memo?.kind === "memo" && <MemoCard memo={memo} />}
         {redline?.kind === "redline" && <RedlineCard redline={redline} />}
         {message?.kind === "client_message" && <ClientMessageCard m={message} />}
+        {proposal?.kind === "playbook_proposal" && <PlaybookProposalCard proposal={proposal} />}
         {paper?.kind === "paper" && <LegalPaper paper={paper.paper} review={review} onReview={onReview} />}
       </TabsContent>
     </Tabs>

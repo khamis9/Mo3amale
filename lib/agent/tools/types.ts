@@ -9,7 +9,7 @@ import type { CheckedCitation } from "../answer.ts";
 import type { Checklist } from "../checklist.ts";
 import type { RedlineEdit } from "../drafting.ts";
 import type { Workspace } from "../workspace.ts";
-import type { LoadedConfig } from "../../config/schema.ts";
+import type { LoadedConfig, Mo3amleConfig } from "../../config/schema.ts";
 import type { Result } from "../../result.ts";
 
 export interface ToolContext {
@@ -24,6 +24,7 @@ export type Artifact =
   | { kind: "checklist"; checklist: Checklist }
   | { kind: "memo"; title: string; sections: { heading: string; text: string }[]; citations: CheckedCitation[] }
   | { kind: "redline"; documentId: string; document: string; edits: RedlineEdit[] }
+  | { kind: "playbook_proposal"; file: string; playbook: Mo3amleConfig; leftOut: string[] }
   | { kind: "client_message"; to: string; subject: string; body: string; items: string[]; filedForApproval: boolean };
 
 export interface ToolResult {
