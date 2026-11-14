@@ -73,8 +73,8 @@ real      real         real        real      real            real      real
   mark a case verified or READY.
 - Every run writes one `runs` row (model, tokens, cost, minutes) and one `stage_results` row per stage.
 
-Code map: `lib/agent` (pipeline and stages), `lib/llm` (provider-agnostic model access; Anthropic and
-Groq adapters), `lib/checks` (pure check functions), `lib/eval` (FAKE-case eval), `lib/config` (config
+Code map: `lib/agent` (pipeline and stages), `lib/llm` (provider-agnostic model access; one Groq
+adapter today), `lib/checks` (pure check functions), `lib/eval` (FAKE-case eval), `lib/config` (config
 loading), `lib/supabase` (database access), `scripts/` (CLI).
 
 ## Add a category

@@ -1,5 +1,5 @@
 // The provider-agnostic LLM contract. Pipeline code depends only on LlmClient;
-// each provider (Anthropic, fake, ...) implements LlmProvider.
+// each provider (Groq, fake, ...) implements LlmProvider.
 
 import type { LlmTask } from "../config/schema.ts";
 import type { Result } from "../result.ts";

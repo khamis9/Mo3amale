@@ -14,7 +14,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { loadConfig } from "../lib/config/load.ts";
 import { loadExpected, loadFakeBundle } from "../lib/eval/bundle.ts";
 import { evalCase } from "../lib/eval/run-eval-case.ts";
-import { createAnthropicProvider } from "../lib/llm/anthropic.ts";
 import { createLlmClient } from "../lib/llm/client.ts";
 import { createGroqProvider } from "../lib/llm/groq.ts";
 import type { LlmUsage } from "../lib/llm/types.ts";
@@ -64,7 +63,7 @@ if (!live) {
   for (const p of prepared) report.cases.push({ reference: p.reference, fixtureValid: true, documents: p.bundle.documents.length });
 } else {
   let usage: LlmUsage[] = [];
-  const client = createLlmClient(config.value.pipeline, [createAnthropicProvider(), createGroqProvider()], (u) => usage.push(u));
+  const client = createLlmClient(config.value.pipeline, [createGroqProvider()], (u) => usage.push(u));
   if (!client.ok) fail(client.error);
   let passed = 0;
   for (const [i, p] of prepared.entries()) {

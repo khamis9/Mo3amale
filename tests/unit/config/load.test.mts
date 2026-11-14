@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadConfig } from "../../../lib/config/load.ts";
+import { LLM_TASKS } from "../../../lib/config/schema.ts";
 
 const basePipeline = () => ({
   version: 1,
@@ -250,4 +251,10 @@ test("fails when an anchor field is optional: an anchor must always be checked",
 test("fails when variant_anchors is empty", async () => {
   const r = await loadConfig(await fixture(basePipeline(), { alpha: anchored([]), beta: baseCategory("beta") }));
   assert.equal(r.ok, false);
+});
+
+test("every LLM task in the real config runs on Groq (team decision: no Anthropic)", async () => {
+  const r = await loadConfig(path.join(process.cwd(), "config"));
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  for (const task of LLM_TASKS) assert.equal(r.value.pipeline.llm.tasks[task].provider, "groq", task);
 });
