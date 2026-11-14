@@ -13,7 +13,8 @@ export interface EvalCaseResult {
   human: EvalHuman
   /** Measured from run_calls (sum of cost_usd for the run). null = usage unknown, never 0. */
   costUsd: number | null
-  durationSec: number
+  /** null = not recorded by the eval output. */
+  durationSec: number | null
   /** Failed checks from evaluateResult, e.g. "field:deceased_name". Empty when passed. */
   failures: string[]
   /** true for synthetic FAKE cases (always true until real files are used). */
@@ -29,6 +30,6 @@ export interface EvalRun {
 }
 
 export interface EvalData {
-  source: "fixture" | "database"
+  source: "fixture" | "files"
   runs: EvalRun[]
 }

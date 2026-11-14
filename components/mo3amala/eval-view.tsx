@@ -24,6 +24,10 @@ export function EvalView({ data }: { data: EvalData }) {
   const human = humanCounts(latest)
   const { real, fake } = realVsFake(latest)
   const ai = aiCostPerCase(latest)
+  const categories = [...new Set(latest.cases.map((c) => c.category))].join(", ")
+  const scope = data.source === "fixture"
+    ? `${real} real, ${fake} FAKE (synthetic) cases`
+    : `Extraction only · ${real ? `${real} real, ` : ""}${fake} FAKE ${categories} cases · decisions not yet evaluated`
   const person = humanCostPerFile(config.humanMinutesPerFile, config.hourlyRateUsd)
   return (
     <div className="mt-8 flex flex-col gap-10">
@@ -66,7 +70,7 @@ export function EvalView({ data }: { data: EvalData }) {
       <section aria-labelledby="cases">
         <h2 id="cases" className="text-xl font-bold text-ink">Latest run: {latest.label}</h2>
         <p className="mt-2 text-sm text-ink-muted">
-          {real} real, {fake} FAKE (synthetic) cases. Model: {latest.model}.
+          {scope}. Model: {latest.model}.
         </p>
         <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-surface">
           <table className="w-full min-w-[720px] text-start text-sm">
@@ -89,7 +93,7 @@ export function EvalView({ data }: { data: EvalData }) {
                   </td>
                   <td className="px-4 py-3 text-ink-muted">{c.human.replaceAll("_", " ")}</td>
                   <td className="px-4 py-3 text-ink-muted">{usd(c.costUsd)}</td>
-                  <td className="px-4 py-3 text-ink-muted">{c.durationSec}s</td>
+                  <td className="px-4 py-3 text-ink-muted">{c.durationSec === null ? "unknown" : `${c.durationSec}s`}</td>
                 </tr>
               ))}
             </tbody>
