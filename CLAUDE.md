@@ -3,7 +3,7 @@
 Takes one client case (a mo3amle: a paperwork transaction at a law office in Lebanon) from the morning queue to a verified archive. The mo3amle is NOT chosen yet: never hardcode one; read it from /config.
 
 ## Stack
-Next.js 16 (App Router, TS), React 19, Tailwind only (no other UI library), Supabase (Postgres, Auth, Storage). Tests: node:test + pg.
+Next.js 16 (App Router, TS), React 19, Tailwind + shadcn/ui (Radix) with lucide-react icons (no other UI library), Supabase (Postgres, Auth, Storage). Tests: node:test + pg.
 
 ## Lanes
 - Hussein: /supabase, /lib/agent, /lib/tools, /lib/supabase, /tests, /config, /cases
