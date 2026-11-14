@@ -4,10 +4,10 @@
 
 import { z } from "zod";
 import { fail } from "../../result.ts";
-import { assessChecklist, AssessmentInputSchema, buildChecklist, ChecklistInputSchema, checklistSummary, type DocumentText } from "../checklist.ts";
+import { assessChecklist, AssessmentInputSchema, buildChecklist, ChecklistInputSchema, checklistSummary } from "../checklist.ts";
 import { CHECK_ROUTE } from "../routes.ts";
-import { NoInput, playbookHasRequirements, playbookOf, reply } from "./shared.ts";
-import { defineTool, type ToolContext } from "./types.ts";
+import { documentTexts, NoInput, playbookHasRequirements, playbookOf, reply } from "./shared.ts";
+import { defineTool } from "./types.ts";
 
 export const identifyTransaction = defineTool({
   name: "identify_transaction",
@@ -110,20 +110,6 @@ export const buildChecklistTool = defineTool({
     );
   },
 });
-
-/** Every text a quote from each document may be checked against: its transcript and extracted quotes. */
-function documentTexts(ctx: ToolContext): DocumentText[] {
-  const { state, transcripts } = ctx.workspace;
-  const extracted = state.results.extract?.data.fields ?? [];
-  return state.documents.map((d) => ({
-    id: d.id,
-    name: d.fileName ?? d.id,
-    texts: [
-      ...(transcripts.has(d.id) ? [transcripts.get(d.id) as string] : []),
-      ...extracted.filter((o) => o.documentId === d.id && o.quote !== null).map((o) => o.quote as string),
-    ],
-  }));
-}
 
 export const checkAgainst = defineTool({
   name: "check_against",

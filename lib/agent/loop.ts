@@ -7,6 +7,7 @@ import { generateJson } from "../llm/generate-json.ts";
 import { LLM_ERROR_CODES } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
 import { checkCitations, DecisionSchema, type CheckedCitation } from "./answer.ts";
+import { recall, RECALL_MESSAGES } from "./memory.ts";
 import { attempt, createMeteredClient } from "./meter.ts";
 import { RUNNABLE_STATUSES, type PipelineDeps } from "./pipeline.ts";
 import { AGENT_SYSTEM, buildAgentPrompt, type AgentStep } from "./prompts.ts";
@@ -42,6 +43,7 @@ export interface AskSummary {
 export interface AskDeps extends PipelineDeps {
   tools?: readonly Tool[]; // defaults to TOOLS; tests pass their own
   today?: string; // YYYY-MM-DD; defaults to the current date
+  askedBy?: string | null; // the signed-in paralegal's user id, kept on their message
 }
 
 const STEP_LIMIT_ANSWER = "I couldn't finish this within my step limit. What I gathered is in the steps of this run; please narrow the request or ask again.";
@@ -60,6 +62,10 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
     return fail(`case ${record.reference} is ${record.status}; Barry does not work on it`);
   }
 
+  // Memory first: if it can't be read, nothing has been spent yet.
+  const memory = await store.loadMemory(caseId, RECALL_MESSAGES);
+  if (!memory.ok) return fail(`could not load the matter's memory: ${memory.error}`);
+
   const metered = createMeteredClient(config.pipeline, providers);
   if (!metered.ok) return metered;
   const { client, meter } = metered.value;
@@ -69,15 +75,19 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
   const startedAt = Date.now();
 
   const ctx: RunContext = { config, llm: client, loadDocumentBytes: (d) => store.loadDocumentBytes(d) };
-  const workspace = createWorkspace({ case: record, documents, results: {} }, ctx, store, { caseId, runId });
+  const workspace = createWorkspace({ case: record, documents, results: {} }, ctx, store, { caseId, runId }, memory.value);
   const today = deps.today ?? new Date().toISOString().slice(0, 10);
   const steps: AgentStep[] = [];
   const artifacts = new Map<Artifact["kind"], Artifact>();
   const tools = deps.tools ?? TOOLS;
-  const result = await attempt(() => loop(task, tools, steps, artifacts, workspace, { ...deps, today }, client));
+  const result = await attempt(async () => {
+    const asked = await store.saveMessage(caseId, runId, { role: "lawyer", body: task, detail: {}, authorId: deps.askedBy ?? null });
+    if (!asked.ok) return fail(`could not save the request: ${asked.error}`);
+    return loop(task, tools, steps, artifacts, workspace, { ...deps, today }, client);
+  });
   const titles = new Map(tools.map((t) => [t.name, t.title]));
 
-  const summary: Result<AskSummary> = result.ok
+  let summary: Result<AskSummary> = result.ok
     ? ok({
         runId,
         ...result.value,
@@ -92,8 +102,17 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
         usage: { ...meter.usage },
       })
     : result;
+  if (summary.ok) {
+    const { answer, citations, steps: shown, artifacts: made, stopped, usage } = summary.value;
+    // detail is everything the workspace needs to show this answer again later.
+    const saved = await attempt(() =>
+      store.saveMessage(caseId, runId, { role: "barry", body: answer, detail: { runId, steps: shown, citations, artifacts: made, stopped, usage }, authorId: null }),
+    );
+    if (!saved.ok) summary = fail(`Barry answered, but the answer could not be saved: ${saved.error}`);
+  }
   if (!summary.ok) {
-    await attempt(() => store.audit(caseId, "barry_failed", { runId, stage: workspace.running() ?? "loop", error: summary.error }));
+    const error = summary.error;
+    await attempt(() => store.audit(caseId, "barry_failed", { runId, stage: workspace.running() ?? "loop", error }));
   } else {
     await attempt(() => store.audit(caseId, "barry_answered", { runId, steps: summary.value.steps.length, stopped: summary.value.stopped }));
   }
@@ -148,7 +167,7 @@ async function loop(
     const left = maxSteps - used;
     const decision = await generateJson(
       client,
-      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, [...tools], steps, left) },
+      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, recall(workspace.memory), [...tools], steps, left) },
       DecisionSchema,
     );
     if (!decision.ok && decision.code !== LLM_ERROR_CODES.badAnswer) return decision; // outage, refusal, truncation

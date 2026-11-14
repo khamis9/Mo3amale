@@ -20,5 +20,5 @@ export async function askBarryAction(accessToken: string, caseId: string, reques
   if (!input.success) return fail(input.error.issues[0]?.message ?? "Invalid request.")
   const who = await verifyParalegal(accessToken)
   if (!who.ok) return who
-  return askCase(input.data.caseId, input.data.request)
+  return askCase(input.data.caseId, input.data.request, who.value)
 }

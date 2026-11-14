@@ -5,13 +5,15 @@
 import { buildChecklistTool, checkAgainst, checkRequirements, getPlaybook, identifyTransaction } from "./analysis.ts";
 import { extractFields, readDocument, readDocuments } from "./documents.ts";
 import { draftClientRequest, draftPaper, writeBrief } from "./drafting.ts";
-import { caseOverview } from "./matter.ts";
+import { caseOverview, getTimeline, remember } from "./matter.ts";
 import { searchLaw } from "./research.ts";
 import type { Tool } from "./types.ts";
 
 /** Every tool Barry may call. Order is the order the model sees them in. */
 export const TOOLS: readonly Tool[] = [
   caseOverview,
+  getTimeline,
+  remember,
   readDocuments,
   readDocument,
   extractFields,

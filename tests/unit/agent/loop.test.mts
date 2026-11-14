@@ -155,6 +155,43 @@ test("check_against without a checklist, or read_document on an unknown id, is c
   assert.match(r.value.steps[1].error ?? "", /no document "nope"/);
 });
 
+test("the conversation is kept: both turns are saved, and the next request sees them", async () => {
+  const { store, ask, agentCalls } = setup([answer("The family record is missing."), answer("Drafting it now.")]);
+  const first = await ask("What is missing?");
+  assert.ok(first.ok);
+  assert.deepEqual(store.messages.map((m) => [m.role, m.body]), [["lawyer", "What is missing?"], ["barry", "The family record is missing."]]);
+  assert.equal(store.messages[1].runId, first.value.runId);
+  assert.match(agentCalls()[0].prompt, /no earlier conversation/);
+
+  const second = await ask("OK, draft the message for that");
+  assert.ok(second.ok);
+  const prompt = agentCalls()[1].prompt;
+  assert.match(prompt, /Lawyer: What is missing\?/);
+  assert.match(prompt, /Barry: The family record is missing\./);
+  assert.match(prompt, /The lawyer's request now: OK, draft the message for that/);
+});
+
+test("remember keeps facts across requests; a quote must be found in the document", async () => {
+  const { store, ask, agentCalls } = setup([
+    tool("remember", { kind: "fact", text: "No second marriage, per the client", event_date: null, document_id: null, quote: null }),
+    tool("remember", { kind: "fact", text: "Died in February", event_date: "2026-02-14", document_id: "d1", quote: "Date of death: 2026-02-14" }), // not read yet
+    tool("read_document", { document_id: "d1" }),
+    tool("remember", { kind: "fact", text: "Died in February", event_date: "2026-02-14", document_id: "d1", quote: "Date of death: 2026-02-14" }),
+    tool("get_timeline"),
+    answer("Noted."),
+    answer("Yes, I remember."),
+  ]);
+  const r = await ask("The client says there was no second marriage.");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.value.steps.map((s) => s.ok), [true, false, true, true, true]);
+  assert.match(r.value.steps[1].error ?? "", /not in the document's text/);
+  assert.deepEqual(store.memory.map((m) => [m.text, m.quoteVerified]), [["No second marriage, per the client", false], ["Died in February", true]]);
+  assert.match(agentCalls()[5].prompt, /"date":"2026-02-14","what":"Died in February","source":"memory"/);
+
+  await ask("Do you remember the marriage question?");
+  assert.match(agentCalls()[6].prompt, /- fact: No second marriage, per the client/);
+});
+
 test("Barry has no tool that sends, approves or completes anything", () => {
   for (const t of TOOLS) assert.doesNotMatch(t.name, /send|approve|complete|execute|archive|pay/);
 });

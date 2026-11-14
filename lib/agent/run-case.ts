@@ -29,7 +29,7 @@ export async function runCase(caseId: string): Promise<Result<PipelineSummary>> 
 }
 
 /** Gives Barry one request about a case ("what's missing?", "analyse this case") and returns his answer. */
-export async function askCase(caseId: string, request: string): Promise<Result<AskSummary>> {
+export async function askCase(caseId: string, request: string, askedBy: string | null = null): Promise<Result<AskSummary>> {
   const deps = await liveDeps();
-  return deps.ok ? askBarry(caseId, request, deps.value) : deps;
+  return deps.ok ? askBarry(caseId, request, { ...deps.value, askedBy }) : deps;
 }

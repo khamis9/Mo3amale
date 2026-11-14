@@ -4,6 +4,7 @@
 import type { CaseStatus } from "../case-status.ts";
 import { fail, ok, type Result } from "../result.ts";
 import type { BriefRecord } from "./brief-record.ts";
+import type { MatterMemory, MemoryItem, MessageRow } from "./memory.ts";
 import type { RunStatus, UsageStatus } from "./run-status.ts";
 import type { CaseRecord, DocumentRecord, StageName } from "./stages/types.ts";
 
@@ -44,6 +45,12 @@ export interface CaseStore {
    *  Never approves or executes anything; returns the approval id. */
   requestApproval(caseId: string, request: ApprovalRequest): Promise<Result<string>>;
   audit(caseId: string, eventType: string, detail: Record<string, unknown>): Promise<Result<void>>;
+  /** The matter's conversation (the latest `messages` turns) and everything Barry remembered, oldest first. */
+  loadMemory(caseId: string, messages: number): Promise<Result<MatterMemory>>;
+  /** Appends one turn of the conversation. */
+  saveMessage(caseId: string, runId: string | null, message: Omit<MessageRow, "createdAt"> & { authorId: string | null }): Promise<Result<void>>;
+  /** Appends one remembered item. Append-only: a correction is a new item. */
+  saveMemory(caseId: string, runId: string, item: Omit<MemoryItem, "createdAt">): Promise<Result<void>>;
 }
 
 /** What a human is asked to approve. payload is exactly what will run if approved. */
@@ -60,6 +67,8 @@ export interface MemoryStore extends CaseStore {
   approvals: (ApprovalRequest & { id: string; caseId: string; status: "pending" })[];
   audits: { eventType: string; detail: Record<string, unknown> }[];
   statusChanges: CaseStatus[];
+  messages: (MessageRow & { runId: string | null; authorId: string | null })[];
+  memory: MemoryItem[];
   current(): CaseRecord;
 }
 
@@ -68,6 +77,7 @@ export function createMemoryStore(seed: {
   case: CaseRecord;
   documents: DocumentRecord[];
   files?: Record<string, Uint8Array>;
+  memory?: MatterMemory;
 }): MemoryStore {
   let record = { ...seed.case };
   const done = ok(undefined);
@@ -78,6 +88,8 @@ export function createMemoryStore(seed: {
     approvals: [],
     audits: [],
     statusChanges: [],
+    messages: (seed.memory?.messages ?? []).map((m) => ({ ...m, runId: null, authorId: null })),
+    memory: [...(seed.memory?.items ?? [])],
     current: () => record,
     async loadCase(caseId) {
       return caseId === record.id ? ok({ case: record, documents: seed.documents }) : fail(`case ${caseId} not found`);
@@ -128,6 +140,17 @@ export function createMemoryStore(seed: {
     },
     async audit(_caseId, eventType, detail) {
       store.audits.push({ eventType, detail });
+      return done;
+    },
+    async loadMemory(_caseId, messages) {
+      return ok({ messages: store.messages.slice(-messages).map(({ role, body, createdAt, detail }) => ({ role, body, createdAt, detail })), items: [...store.memory] });
+    },
+    async saveMessage(_caseId, runId, message) {
+      store.messages.push({ ...message, runId, createdAt: new Date().toISOString() });
+      return done;
+    },
+    async saveMemory(_caseId, _runId, item) {
+      store.memory.push({ ...item, createdAt: new Date().toISOString() });
       return done;
     },
   };

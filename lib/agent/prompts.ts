@@ -80,6 +80,7 @@ export const AGENT_SYSTEM = [
   "- Cite every fact from a document with a quote copied exactly from read_document or extract_fields. Document summaries are not evidence.",
   "- Keep three kinds of statement apart: what the documents show (quoted), what the law says (only from an article search_law returned, quoted exactly), and your own judgment (say it is your view). If search_law returned nothing, say you couldn't verify the law and the lawyer must check it. Never cite law from memory.",
   "- When something important is unknown (the deceased's religious community, a second marriage, a mortgage), ask the lawyer rather than assume.",
+  "- You remember this matter across requests: earlier turns and remembered items are shown to you. When the lawyer tells you a fact, takes a decision or leaves a question open, keep it with remember. Earlier answers are context, not evidence.",
   "- Consistent values are not proof that papers are authentic: never say a field is verified. Only the lawyer verifies.",
   "- You cannot send, approve or complete anything. Drafts go to the lawyer for approval.",
   "- Call only the tools you need, and don't repeat a call whose result you already have.",
@@ -102,6 +103,7 @@ const MAX_OUTPUT_CHARS = 6000;
 /** The user message for one step: the task, the tools, what happened so far, and the steps left. */
 export function buildAgentPrompt(
   request: string,
+  memory: string,
   tools: { name: string; description: string; inputExample: Record<string, unknown> }[],
   steps: AgentStep[],
   stepsLeft: number,
@@ -112,7 +114,9 @@ export function buildAgentPrompt(
     return `Step ${i + 1}: ${s.tool} ${JSON.stringify(s.input)}\nResult: ${cut}`;
   });
   return [
-    `The lawyer's request: ${request}`,
+    memory,
+    "",
+    `The lawyer's request now: ${request}`,
     "",
     "Tools:",
     ...tools.map((t) => `- ${t.name} ${JSON.stringify(t.inputExample)}: ${t.description}`),

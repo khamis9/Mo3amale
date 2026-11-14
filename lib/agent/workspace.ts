@@ -5,6 +5,7 @@
 import { UNKNOWN_CATEGORY } from "../config/schema.ts";
 import { fail, ok, type Result } from "../result.ts";
 import type { Checklist } from "./checklist.ts";
+import type { MatterMemory, MemoryItem } from "./memory.ts";
 import { storeStageEffects } from "./stage-effects.ts";
 import { briefStage } from "./stages/brief.ts";
 import { checkStage } from "./stages/check.ts";
@@ -63,6 +64,10 @@ export interface Workspace {
   transcripts: Map<string, string>;
   /** Barry's own checklist for this matter, once he has built one. */
   checklist: Checklist | null;
+  /** The matter's earlier conversation and remembered items (loaded before the run). */
+  memory: MatterMemory;
+  /** Saves one remembered item for this matter and adds it to memory. */
+  remember(item: Omit<MemoryItem, "createdAt">): Promise<Result<void>>;
   /** Runs `name` and every earlier stage it still lacks. Fails if the stage can't run without a category. */
   ensure(name: StageName): Promise<Result<void>>;
   /** The stage currently running, for failure reports. */
@@ -70,13 +75,19 @@ export interface Workspace {
 }
 
 /** A workspace over one case for one run. */
-export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseStore, ids: RunIds): Workspace {
+export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseStore, ids: RunIds, memory: MatterMemory = { messages: [], items: [] }): Workspace {
   let current: StageName | null = null;
-  return {
+  const ws: Workspace = {
     state,
     ctx,
     transcripts: new Map(),
     checklist: null,
+    memory,
+    async remember(item) {
+      const saved = await store.saveMemory(ids.caseId, ids.runId, item);
+      if (saved.ok) ws.memory = { ...ws.memory, items: [...ws.memory.items, { ...item, createdAt: new Date().toISOString() }] };
+      return saved;
+    },
     running: () => current,
     async ensure(name) {
       for (const stage of STAGES as readonly Stage<StageName>[]) {
@@ -95,4 +106,5 @@ export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseSt
       return fail(`unknown stage ${name}`);
     },
   };
+  return ws;
 }
