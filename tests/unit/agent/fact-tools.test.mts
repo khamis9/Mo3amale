@@ -98,3 +98,55 @@ test("an answer may cite a line found by find_in_documents: it checks against th
   assert.ok(r.ok, r.ok ? "" : r.error);
   assert.equal(r.value.citations[0].verified, true);
 });
+
+test("draft_document fills facts read from the documents and returns a drafted paper", async () => {
+  const { ask } = setup([
+    tool("extract_facts", { document_id: "s1" }),
+    tool("draft_document", {
+      title: "عقد بيع",
+      title_en: "Sale contract",
+      language: "ar",
+      lines: ["البائع: {{fact:seller_name}}، العقار رقم {{fact:plot_number}}.", "الثمن: {{fact:price}}."],
+      signature: ["البائع"],
+    }),
+    answer("Here is the draft."),
+  ]);
+  const r = await ask("Draft the sale contract");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  const art = r.value.artifacts.find((a) => a.kind === "paper");
+  assert.ok(art?.kind === "paper");
+  const by = Object.fromEntries(art.paper.slots.map((s) => [s.key, s.value]));
+  assert.deepEqual(by, { seller_name: "FAKE Karim Saad", plot_number: "FAKE-PLOT-512", price: null }); // the unverified price stays blank
+  assert.equal(art.paper.origin, "drafted");
+});
+
+test("write_memo checks its citations; redline flags passages that aren't in the document", async () => {
+  const { ask } = setup([
+    tool("read_document", { document_id: "s1" }),
+    tool("write_memo", {
+      title: "FAKE memo",
+      sections: [{ heading: "Facts", text: "The contract names FAKE-PLOT-512." }],
+      citations: [
+        { kind: "document", document_id: "s1", quote: "Plot number: FAKE-PLOT-512" },
+        { kind: "document", document_id: "s1", quote: "Plot number: FAKE-PLOT-999" },
+      ],
+    }),
+    tool("redline", {
+      document_id: "s1",
+      edits: [
+        { original: "Price: 100 FAKE units", replacement: "Price: 120 FAKE units", reason: "FAKE reason" },
+        { original: "Penalty: none", replacement: "", reason: "FAKE reason" },
+      ],
+    }),
+    answer("Memo and redline ready."),
+  ]);
+  const r = await ask("Write a memo and mark up the contract");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  const memo = r.value.artifacts.find((a) => a.kind === "memo");
+  assert.ok(memo?.kind === "memo");
+  assert.deepEqual(memo.citations.map((c) => c.verified), [true, false]);
+  const red = r.value.artifacts.find((a) => a.kind === "redline");
+  assert.ok(red?.kind === "redline");
+  assert.deepEqual(red.edits.map((e) => e.found), [true, false]);
+  assert.equal(red.document, "sale.png");
+});

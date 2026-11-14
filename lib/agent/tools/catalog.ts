@@ -5,7 +5,7 @@
 import { buildChecklistTool, checkAgainst, checkRequirements, getPlaybook, identifyTransaction } from "./analysis.ts";
 import { extractFields, readDocument, readDocuments } from "./documents.ts";
 import { compareDocuments, extractFacts, findInDocuments } from "./facts.ts";
-import { draftClientRequest, draftPaper, writeBrief } from "./drafting.ts";
+import { draftClientRequest, draftDocument, draftPaper, redline, writeBrief, writeMemo } from "./drafting.ts";
 import { caseOverview, getTimeline, remember } from "./matter.ts";
 import { searchLaw } from "./research.ts";
 import type { Tool } from "./types.ts";
@@ -29,5 +29,8 @@ export const TOOLS: readonly Tool[] = [
   writeBrief,
   draftClientRequest,
   draftPaper,
+  draftDocument,
+  writeMemo,
+  redline,
   searchLaw,
 ];

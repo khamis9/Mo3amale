@@ -53,7 +53,8 @@ export type PaperSegment = { text: string } | { slot: string };
 
 export interface Paper {
   templateId: string;
-  origin: PaperTemplate["origin"];
+  /** generated/office: from a template; drafted: written by Barry from scratch. */
+  origin: PaperTemplate["origin"] | "drafted";
   language: PaperTemplate["language"];
   title: string;
   titleEn: string;

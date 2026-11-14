@@ -7,7 +7,7 @@ import type { LegalLibrary } from "../law/library.ts";
 import { citableArticle, containsVerbatim } from "../law/library.ts";
 import type { CaseState } from "./stages/types.ts";
 
-const CitationSchema = z.discriminatedUnion("kind", [
+export const CitationSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("document"), document_id: z.string().min(1), quote: z.string().min(1).max(500) }).strict(),
   z.object({ kind: z.literal("article"), article_id: z.string().min(1), quote: z.string().min(1).max(1000) }).strict(),
 ]);
