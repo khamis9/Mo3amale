@@ -1,0 +1,63 @@
+{
+  "label": "sat-18h",
+  "ranAt": "2026-11-14T15:41:12.116Z",
+  "model": "qwen/qwen3.8-27b",
+  "cases": [
+    {
+      "caseId": "FAKE-0001",
+      "category": "inheritance-fake",
+      "passed": true,
+      "human": "none",
+      "costUsd": 0.004563,
+      "durationSec": null,
+      "failures": [],
+      "isFake": true
+    },
+    {
+      "caseId": "FAKE-0002",
+      "category": "inheritance-fake",
+      "passed": true,
+      "human": "none",
+      "costUsd": 0.002316,
+      "durationSec": null,
+      "failures": [],
+      "isFake": true
+    },
+    {
+      "caseId": "FAKE-0003",
+      "category": "inheritance-fake",
+      "passed": true,
+      "human": "none",
+      "costUsd": 0.004555,
+      "durationSec": null,
+      "failures": [],
+      "isFake": true
+    },
+    {
+      "caseId": "FAKE-0004",
+      "category": "inheritance-fake",
+      "passed": false,
+      "human": "agent_could_not",
+      "costUsd": 0.002228,
+      "durationSec": null,
+      "failures": [
+        "field:registry_id",
+        "field:deceased_name",
+        "field:applicant_name",
+        "unexpected_flags",
+        "status"
+      ],
+      "isFake": true
+    },
+    {
+      "caseId": "FAKE-0005",
+      "category": "inheritance-fake",
+      "passed": true,
+      "human": "none",
+      "costUsd": 0.004555,
+      "durationSec": null,
+      "failures": [],
+      "isFake": true
+    }
+  ]
+}

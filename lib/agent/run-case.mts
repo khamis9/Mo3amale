@@ -37,6 +37,8 @@ export type CaseResult = {
   grossCostUsd: number | null;
   netCostUsd: number;
   usageStatus: "known" | "partial" | "unknown";
+  /** Only set when a reply failed validation: truncated + redacted, for debugging. Never stored in the ledger. */
+  rawReply?: { documentId: string; text: string };
 };
 export interface RunLedger {
   // Production implementation must check case existence and FAKE status before inserting.
@@ -104,6 +106,12 @@ function schema(keys: string[], pages: number) {
   };
 }
 
+/** Truncated copy of an unusable model reply with secret-looking tokens removed. */
+export function redactReply(text: string, max = 600) {
+  const clean = text.replace(/gsk_[A-Za-z0-9_-]+|Bearer\s+\S+|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+/g, "[redacted]");
+  return clean.length > max ? `${clean.slice(0, max)}...[truncated ${clean.length - max} chars]` : clean;
+}
+
 function normalize(value: string) { return value.normalize("NFC").trim().replace(/\s+/g, " "); }
 function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) &&
@@ -145,6 +153,7 @@ export async function runCase(bundle: CaseBundle, category: Category, deps: {
   const records: CallRecord[] = [];
   let failed = false;
   const errors: string[] = [];
+  let rawReply: CaseResult["rawReply"];
   try {
     for (const doc of bundle.documents) {
       const configured = category.fields.filter(f => f.sources.includes(doc.kind));
@@ -183,7 +192,12 @@ export async function runCase(bundle: CaseBundle, category: Category, deps: {
       await deps.ledger.finishCall(callId, record);
       if (!usage) throw new InferenceError("USAGE_UNKNOWN");
       if (response.finishReason !== "stop") throw new InferenceError(`OUTPUT_${response.finishReason.toUpperCase()}`);
-      observations.push(...parseDocumentExtraction(response.text, keys, { id: doc.id, pages: doc.pages.length }));
+      try {
+        observations.push(...parseDocumentExtraction(response.text, keys, { id: doc.id, pages: doc.pages.length }));
+      } catch (error) {
+        rawReply = { documentId: doc.id, text: redactReply(response.text) };
+        throw error;
+      }
     }
   } catch (error) {
     failed = true;
@@ -200,6 +214,7 @@ export async function runCase(bundle: CaseBundle, category: Category, deps: {
     tokensOut: records.reduce((n, r) => n + (r.outputTokens ?? 0), 0),
     grossCostUsd: known.length === records.length ? Math.round(known.reduce((n, r) => n + r.costUsd!, 0) * 1e6) / 1e6 : null,
     netCostUsd: 0, usageStatus: known.length === records.length ? "known" : known.length ? "partial" : "unknown",
+    ...(rawReply ? { rawReply } : {}),
   };
   await deps.ledger.finishRun(result, (Date.now() - started) / 60_000);
   return result;

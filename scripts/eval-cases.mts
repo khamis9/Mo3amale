@@ -52,13 +52,20 @@ for (const ref of references) {
     console.log(JSON.stringify({ event: "free_tier_pacing", reference: ref, waitSeconds: 60 }));
     await delay(60_000);
   }
-  const result = await runCase(bundle, category, { deployment, confirmedFreeAccount: true, ledger: ledger!, chat: chat! });
+  let result: Awaited<ReturnType<typeof runCase>>;
+  try {
+    result = await runCase(bundle, category, { deployment, confirmedFreeAccount: true, ledger: ledger!, chat: chat! });
+  } catch (error) {
+    // Record the failure with its reason and keep going: all cases always run.
+    const reason = error instanceof Error ? error.message : "RUN_FAILED";
+    report.cases.push({ reference: ref, passed: false, failures: [`run_error:${reason}`] });
+    console.log(JSON.stringify({ event: "case_error", reference: ref, reason }));
+    continue;
+  }
   const grade = evaluateResult(result, expected);
   if (grade.passed) passed++;
   report.cases.push({ reference: ref, ...grade, result });
   console.log(JSON.stringify({ event: "case_completed", reference: ref, passed: grade.passed, status: result.status }));
-  // A rate limit, unknown usage, or failed call must not trigger more requests.
-  if (result.status === "failed") break;
 }
 report.skippedCases = references.length - report.cases.length;
 if (live && report.skippedCases === 0) report.modelPassRate = passed / references.length;
@@ -68,7 +75,8 @@ await writeFile(output, JSON.stringify(report, null, 2) + "\n");
 if (live) {
   await mkdir("output/evals/runs", { recursive: true });
   for (const item of report.cases) {
-    const runId = (item.result as { runId: string }).runId;
+    const runId = (item.result as { runId?: string } | undefined)?.runId;
+    if (!runId) continue;
     const caseReport = { ...report, cases: [item], plannedCases: 1, skippedCases: 0, modelPassRate: item.passed ? 1 : 0 };
     await writeFile(`output/evals/runs/${runId}.json`, JSON.stringify(caseReport, null, 2) + "\n");
     await writeFile(`output/evals/${item.reference}-live.json`, JSON.stringify(caseReport, null, 2) + "\n");
