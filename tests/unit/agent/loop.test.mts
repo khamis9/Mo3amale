@@ -2,8 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { askBarry } from "../../../lib/agent/loop.ts";
 import { createMemoryStore } from "../../../lib/agent/store.ts";
+import { z } from "zod";
 import { TOOLS } from "../../../lib/agent/tools/catalog.ts";
+import { defineTool } from "../../../lib/agent/tools/types.ts";
 import type { LoadedConfig } from "../../../lib/config/schema.ts";
+import { ok } from "../../../lib/result.ts";
 import { createFakeProvider } from "../../../lib/llm/fake.ts";
 import type { LlmRequest } from "../../../lib/llm/types.ts";
 import { doc, fakeCase, fakeConfig } from "./helpers.mts";
@@ -190,6 +193,30 @@ test("remember keeps facts across requests; a quote must be found in the documen
 
   await ask("Do you remember the marriage question?");
   assert.match(agentCalls()[6].prompt, /- fact: No second marriage, per the client/);
+});
+
+test("older tool results shrink in the prompt; the latest two stay whole", async () => {
+  const big = defineTool({
+    name: "big",
+    title: "Big",
+    description: "Returns a long text.",
+    inputExample: {},
+    input: z.object({ n: z.number() }).strict(),
+    async run({ n }) {
+      return ok({ output: { text: `${n}:${"x".repeat(3000)}` } });
+    },
+  });
+  const calls: LlmRequest[] = [];
+  const script = [tool("big", { n: 1 }), tool("big", { n: 2 }), tool("big", { n: 3 }), answer("done")];
+  let i = 0;
+  const provider = createFakeProvider((_m, req) => (calls.push(req), script[i++]));
+  const { store } = setup([]);
+  const r = await askBarry("case-1", "Go", { config: config(), providers: [provider], store, tools: [big], today: "2026-11-15" });
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  const last = calls[3].prompt;
+  assert.match(last, /"1:x{300,}… \(shortened; call the tool again/);
+  assert.match(last, /"2:x{3000}"/);
+  assert.match(last, /"3:x{3000}"/);
 });
 
 test("Barry has no tool that sends, approves or completes anything", () => {

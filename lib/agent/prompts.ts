@@ -97,8 +97,12 @@ export interface AgentStep {
   result: { ok: true; output: unknown } | { ok: false; error: string };
 }
 
-/** A tool's output in the transcript: long outputs are cut so one tool can't flood the prompt. */
+/** Recent tool results are shown in full (up to this); one tool can't flood the prompt. */
 const MAX_OUTPUT_CHARS = 6000;
+/** Older results shrink to a head: every step resends the transcript, so this keeps a request inside the rate limit. */
+const OLD_OUTPUT_CHARS = 400;
+/** How many of the latest steps keep their full result. */
+const FULL_STEPS = 2;
 
 /** The user message for one step: the task, the tools, what happened so far, and the steps left. */
 export function buildAgentPrompt(
@@ -110,7 +114,8 @@ export function buildAgentPrompt(
 ): string {
   const transcript = steps.map((s, i) => {
     const body = s.result.ok ? JSON.stringify(s.result.output) : JSON.stringify({ error: s.result.error });
-    const cut = body.length > MAX_OUTPUT_CHARS ? `${body.slice(0, MAX_OUTPUT_CHARS)}… (cut)` : body;
+    const max = i >= steps.length - FULL_STEPS ? MAX_OUTPUT_CHARS : OLD_OUTPUT_CHARS;
+    const cut = body.length > max ? `${body.slice(0, max)}… (shortened; call the tool again for the full result)` : body;
     return `Step ${i + 1}: ${s.tool} ${JSON.stringify(s.input)}\nResult: ${cut}`;
   });
   return [
