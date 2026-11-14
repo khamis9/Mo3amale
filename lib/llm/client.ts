@@ -3,7 +3,7 @@
 
 import { LLM_TASKS, type LlmTask, type PipelineConfig } from "../config/schema.ts";
 import { fail, ok, type Result } from "../result.ts";
-import type { LlmClient, LlmProvider, LlmUsage } from "./types.ts";
+import { LLM_ERROR_CODES, type LlmClient, type LlmProvider, type LlmUsage } from "./types.ts";
 
 /** Builds a client; fails if a task names a provider that is not registered. */
 export function createLlmClient(
@@ -42,7 +42,12 @@ export function createLlmClient(
             (res.value.tokensOut / 1e6) * price.output_per_mtok_usd
           : 0,
       };
-      onUsage(usage); // before any parsing: tokens spent on bad output still count
+      onUsage(usage); // before any parsing or stop check: billed tokens always count
+      const stop = res.value.stop ?? "end";
+      if (stop === "truncated") {
+        return fail(`${provider.name}: answer cut off at max_output_tokens (${cfg.max_output_tokens})`, LLM_ERROR_CODES.truncated);
+      }
+      if (stop === "refusal") return fail(`${provider.name}: model declined the request`, LLM_ERROR_CODES.refusal);
       return ok({ text: res.value.text, usage });
     },
     supports(task, mimeType) {

@@ -25,14 +25,25 @@ export interface LlmUsage {
   costUsd: number;
 }
 
+/** How a billed call ended. Anything but "end" becomes a failure after usage is counted. */
+export type LlmStop = "end" | "truncated" | "refusal";
+
+/** Failure codes callers may branch on. */
+export const LLM_ERROR_CODES = {
+  rejectedInput: "rejected_input", // the provider refused this input (corrupt file, too large); not an outage
+  truncated: "truncated",
+  refusal: "refusal",
+} as const;
+
 export interface LlmProvider {
   name: string;
   supportedMimeTypes: readonly string[];
+  /** Returns ok for every billed call (with its stop), fail only for unbilled errors. */
   generate(
     model: string,
     maxOutputTokens: number,
     req: LlmRequest,
-  ): Promise<Result<{ text: string; tokensIn: number; tokensOut: number }>>;
+  ): Promise<Result<{ text: string; tokensIn: number; tokensOut: number; stop?: LlmStop }>>;
 }
 
 export interface LlmClient {

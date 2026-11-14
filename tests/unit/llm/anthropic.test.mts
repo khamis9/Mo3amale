@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildAnthropicParams, createAnthropicProvider } from "../../../lib/llm/anthropic.ts";
+import Anthropic from "@anthropic-ai/sdk";
+import { buildAnthropicParams, createAnthropicProvider, mapStop, toFailure } from "../../../lib/llm/anthropic.ts";
 
 const pdf = { name: "a.pdf", mimeType: "application/pdf", data: new Uint8Array([37, 80, 68, 70]) };
 const png = { name: "b.png", mimeType: "image/png", data: new Uint8Array([137, 80, 78, 71]) };
@@ -32,6 +33,20 @@ test("encodes a PDF as a document block and a PNG as an image block, base64", ()
   assert.deepEqual(doc.source, { type: "base64", media_type: "application/pdf", data: Buffer.from(pdf.data).toString("base64") });
   assert.equal(img.type, "image");
   assert.deepEqual(img.source, { type: "base64", media_type: "image/png", data: Buffer.from(png.data).toString("base64") });
+});
+
+test("a 400 from the API is reported as rejected_input; other errors are not", () => {
+  const bad = toFailure(new Anthropic.BadRequestError(400, undefined, "invalid pdf", new Headers()));
+  assert.equal(bad.ok, false);
+  if (!bad.ok) assert.equal(bad.code, "rejected_input");
+  const limited = toFailure(new Anthropic.RateLimitError(429, undefined, "slow down", new Headers()));
+  if (!limited.ok) assert.equal(limited.code, undefined);
+});
+
+test("stop reasons map to our stop values", () => {
+  assert.equal(mapStop("end_turn"), "end");
+  assert.equal(mapStop("max_tokens"), "truncated");
+  assert.equal(mapStop("refusal"), "refusal");
 });
 
 test("generate fails without throwing when ANTHROPIC_API_KEY is not set", async () => {

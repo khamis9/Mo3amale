@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { generateJson } from "../../llm/generate-json.ts";
+import { LLM_ERROR_CODES } from "../../llm/types.ts";
 import { fail, ok, type Result } from "../../result.ts";
 import { buildReadPrompt, READ_SYSTEM } from "../prompts.ts";
 import type { DocumentRecord, ReadDocument, RunContext, Stage } from "./types.ts";
@@ -39,7 +40,11 @@ async function readOne(doc: DocumentRecord, ctx: RunContext): Promise<Result<Rea
     },
     ReadAnswerSchema,
   );
-  // A model or parse failure means an outage or a broken prompt, not a bad document.
+  // The provider rejected this file (corrupt, too large): the document is unreadable, the case goes on.
+  if (!answer.ok && answer.code === LLM_ERROR_CODES.rejectedInput) {
+    return ok(unreadable(doc, `rejected by the model: ${answer.error}`));
+  }
+  // Any other model or parse failure means an outage or a broken prompt, not a bad document.
   if (!answer.ok) return fail(`document ${doc.id}: ${answer.error}`);
   return ok({
     documentId: doc.id,

@@ -15,15 +15,13 @@ if (!reference) {
   process.exit(1);
 }
 
-const id = await findCaseIdByReference(reference);
-if (!id.ok) {
-  console.error(`error: ${id.error}`);
+try {
+  const id = await findCaseIdByReference(reference);
+  if (!id.ok) throw new Error(id.error);
+  const result = await runCase(id.value);
+  if (!result.ok) throw new Error(result.error);
+  console.log(JSON.stringify(result.value, null, 2));
+} catch (err) {
+  console.error(`error: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);
 }
-
-const result = await runCase(id.value);
-if (!result.ok) {
-  console.error(`error: ${result.error}`);
-  process.exit(1);
-}
-console.log(JSON.stringify(result.value, null, 2));

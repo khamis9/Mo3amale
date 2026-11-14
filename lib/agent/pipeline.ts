@@ -54,57 +54,105 @@ export async function runPipeline(caseId: string, deps: PipelineDeps): Promise<R
   });
   if (!client.ok) return client;
 
-  const started = await store.startRun(caseId, client.value.modelLabel());
+  const started = await attempt(() => store.startRun(caseId, client.value.modelLabel()));
   if (!started.ok) return started;
   const runId = started.value;
   const startedAt = Date.now();
+  const progress: Progress = { stage: null };
 
+  // Everything after startRun: a failure (returned or thrown) is recorded, then the run is closed.
+  let result = await attempt(() =>
+    execute({ caseId, runId, record, documents, config, llm: client.value, store, usage, progress }),
+  );
+  if (!result.ok) {
+    // Best effort: the original failure is what the caller needs to see.
+    const { stage } = progress;
+    const error = result.error;
+    if (stage) {
+      await attempt(() => store.saveStageResult({ caseId, runId, stage, status: "failed", data: {}, error }));
+      result = fail(`stage ${stage} failed: ${error}`, result.code);
+    }
+    await attempt(() => store.audit(caseId, "pipeline_failed", { runId, stage: stage ?? "pipeline", error }));
+  }
+
+  // CLAUDE.md rule 4: a run whose cost could not be recorded is not a success.
+  const finished = await attempt(() => store.finishRun(runId, { ...usage, minutes: (Date.now() - startedAt) / 60000 }));
+  if (!finished.ok) {
+    const prior = result.ok ? "" : `${result.error}; `;
+    return fail(`${prior}run ${runId} could not be recorded in runs: ${finished.error}`);
+  }
+  return result;
+}
+
+interface Progress {
+  stage: StageName | null; // the stage whose work is not yet saved
+}
+
+interface ExecuteArgs {
+  caseId: string;
+  runId: string;
+  record: CaseState["case"];
+  documents: CaseState["documents"];
+  config: LoadedConfig;
+  llm: RunContext["llm"];
+  store: CaseStore;
+  usage: PipelineSummary["usage"];
+  progress: Progress;
+}
+
+/** The stages and status moves of one run. Returns the first failure; never records it itself. */
+async function execute(a: ExecuteArgs): Promise<Result<PipelineSummary>> {
+  const { caseId, runId, store, progress } = a;
+  if (a.record.status !== "REVIEWING") {
+    const moved = await store.advanceStatus(caseId, "REVIEWING");
+    if (!moved.ok) return moved;
+  }
+
+  const ctx: RunContext = { config: a.config, llm: a.llm, loadDocumentBytes: (d) => store.loadDocumentBytes(d) };
+  const state: CaseState = { case: a.record, documents: a.documents, results: {} };
+  const stages: PipelineSummary["stages"] = [];
+  let category: string = UNKNOWN_CATEGORY;
+
+  for (const stage of STAGES as readonly Stage<StageName>[]) {
+    if (category === UNKNOWN_CATEGORY && !RUN_WITHOUT_CATEGORY.includes(stage.name)) {
+      stages.push({ name: stage.name, status: "skipped" });
+      continue;
+    }
+
+    progress.stage = stage.name;
+    const result = await stage.run(state, ctx);
+    if (!result.ok) return result;
+    (state.results as Record<string, unknown>)[stage.name] = result.value;
+    stages.push({ name: stage.name, status: result.value.status });
+    const saved = await store.saveStageResult({
+      caseId, runId, stage: stage.name, status: result.value.status, data: result.value.data, error: null,
+    });
+    if (!saved.ok) return saved;
+    progress.stage = null;
+
+    if (stage.name === "classify") {
+      category = (state.results as StageResults).classify?.data.category ?? UNKNOWN_CATEGORY;
+      const set = await store.setCategory(caseId, category === UNKNOWN_CATEGORY ? null : category);
+      if (!set.ok) return set;
+    }
+  }
+
+  const outcome = decideOutcome(state.results);
+  const next = outcome === "READY" ? "READY_TO_DRAFT" : outcome === "BLOCKED" ? "NEEDS_CLARIFICATION" : null;
+  if (next) {
+    const moved = await store.advanceStatus(caseId, next);
+    if (!moved.ok) return moved;
+  }
+  const audited = await store.audit(caseId, "pipeline_finished", { runId, outcome, category });
+  if (!audited.ok) return audited;
+  return ok({ runId, outcome, category, stages, usage: { ...a.usage } });
+}
+
+/** Runs fn and turns a thrown exception into a failed Result. */
+async function attempt<T>(fn: () => Promise<Result<T>>): Promise<Result<T>> {
   try {
-    if (record.status !== "REVIEWING") {
-      const moved = await store.advanceStatus(caseId, "REVIEWING");
-      if (!moved.ok) return moved;
-    }
-
-    const ctx: RunContext = { config, llm: client.value, loadDocumentBytes: (d) => store.loadDocumentBytes(d) };
-    const state: CaseState = { case: record, documents, results: {} };
-    const stages: PipelineSummary["stages"] = [];
-    let category: string = UNKNOWN_CATEGORY;
-
-    for (const stage of STAGES as readonly Stage<StageName>[]) {
-      if (category === UNKNOWN_CATEGORY && !RUN_WITHOUT_CATEGORY.includes(stage.name)) {
-        stages.push({ name: stage.name, status: "skipped" });
-        continue;
-      }
-
-      const result = await stage.run(state, ctx);
-      if (!result.ok) {
-        await store.saveStageResult({ caseId, runId, stage: stage.name, status: "failed", data: {}, error: result.error });
-        await store.audit(caseId, "pipeline_failed", { runId, stage: stage.name, error: result.error });
-        return fail(`stage ${stage.name} failed: ${result.error}`);
-      }
-      (state.results as Record<string, unknown>)[stage.name] = result.value;
-      stages.push({ name: stage.name, status: result.value.status });
-      const saved = await store.saveStageResult({
-        caseId, runId, stage: stage.name, status: result.value.status, data: result.value.data, error: null,
-      });
-      if (!saved.ok) return saved;
-
-      if (stage.name === "classify") {
-        category = (state.results as StageResults).classify?.data.category ?? UNKNOWN_CATEGORY;
-        const set = await store.setCategory(caseId, category === UNKNOWN_CATEGORY ? null : category);
-        if (!set.ok) return set;
-      }
-    }
-
-    const outcome = decideOutcome(state.results);
-    const next = outcome === "READY" ? "READY_TO_DRAFT" : outcome === "BLOCKED" ? "NEEDS_CLARIFICATION" : null;
-    if (next) {
-      const moved = await store.advanceStatus(caseId, next);
-      if (!moved.ok) return moved;
-    }
-    await store.audit(caseId, "pipeline_finished", { runId, outcome, category });
-    return ok({ runId, outcome, category, stages, usage: { ...usage } });
-  } finally {
-    await store.finishRun(runId, { ...usage, minutes: (Date.now() - startedAt) / 60000 });
+    return await fn();
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : String(err));
   }
 }

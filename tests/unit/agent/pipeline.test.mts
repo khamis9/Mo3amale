@@ -114,6 +114,57 @@ test("a stub pipeline never sets READY_TO_DRAFT", async () => {
   assert.equal(store.statusChanges.includes("READY_TO_DRAFT"), false);
 });
 
+test("a stage that throws is recorded as a failure and returned, not thrown", async () => {
+  const { store, run } = setup();
+  store.loadDocumentBytes = async () => {
+    throw new Error("disk exploded");
+  };
+  const r = await run();
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /disk exploded/);
+  assert.equal(store.stageResults.find((s) => s.stage === "read")?.status, "failed");
+  assert.ok(store.audits.some((a) => a.eventType === "pipeline_failed"));
+  assert.notEqual(store.runs[0].totals, null);
+});
+
+test("a store call that throws is returned as a failure", async () => {
+  const { store, run } = setup();
+  store.setCategory = async () => {
+    throw new Error("connection reset");
+  };
+  const r = await run();
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /connection reset/);
+  assert.ok(store.audits.some((a) => a.eventType === "pipeline_failed"));
+  assert.notEqual(store.runs[0].totals, null);
+});
+
+test("a store call that returns a failure is audited like a stage failure", async () => {
+  const { store, run } = setup();
+  store.setCategory = async () => ({ ok: false, error: "permission denied" });
+  const r = await run();
+  assert.equal(r.ok, false);
+  assert.ok(store.audits.some((a) => a.eventType === "pipeline_failed"));
+});
+
+test("a failed finishRun makes the run fail, so cost logging is never silently lost", async () => {
+  const { store, run } = setup();
+  store.finishRun = async () => ({ ok: false, error: "permission denied for runs" });
+  const r = await run();
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /runs/);
+});
+
+test("a finishRun that throws does not escape", async () => {
+  const { store, run } = setup();
+  store.finishRun = async () => {
+    throw new Error("socket closed");
+  };
+  const r = await run();
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /socket closed/);
+});
+
 test("the audit trail ends with pipeline_finished carrying runId, outcome and category", async () => {
   const { store, run } = setup();
   const r = await run();

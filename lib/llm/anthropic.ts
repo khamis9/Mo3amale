@@ -3,8 +3,8 @@
 // (No `server-only` import so unit tests can load buildAnthropicParams.)
 
 import Anthropic from "@anthropic-ai/sdk";
-import { fail, ok } from "../result.ts";
-import type { LlmProvider, LlmRequest } from "./types.ts";
+import { fail, ok, type Result } from "../result.ts";
+import { LLM_ERROR_CODES, type LlmProvider, type LlmRequest, type LlmStop } from "./types.ts";
 
 export const ANTHROPIC_MIME_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"] as const;
 
@@ -39,17 +39,31 @@ export function createAnthropicProvider(): LlmProvider {
       client ??= new Anthropic();
       try {
         const res = await client.messages.create(buildAnthropicParams(model, maxOutputTokens, req));
-        if (res.stop_reason === "refusal") return fail(`anthropic: model declined the request`);
-        if (res.stop_reason === "max_tokens") return fail(`anthropic: answer cut off at max_output_tokens (${maxOutputTokens})`);
         const text = res.content
           .filter((b): b is Anthropic.TextBlock => b.type === "text")
           .map((b) => b.text)
           .join("");
-        return ok({ text, tokensIn: res.usage.input_tokens, tokensOut: res.usage.output_tokens });
+        // Truncated and refused answers are billed: return usage, let the client fail them.
+        return ok({ text, tokensIn: res.usage.input_tokens, tokensOut: res.usage.output_tokens, stop: mapStop(res.stop_reason) });
       } catch (err) {
-        if (err instanceof Anthropic.APIError) return fail(`anthropic: API error ${err.status ?? ""} ${err.message}`.trim());
-        return fail(`anthropic: ${err instanceof Error ? err.message : String(err)}`);
+        return toFailure(err);
       }
     },
   };
+}
+
+/** Pure: maps the API's stop_reason to our stop values. Exported for testing. */
+export function mapStop(stopReason: string | null): LlmStop {
+  if (stopReason === "max_tokens") return "truncated";
+  if (stopReason === "refusal") return "refusal";
+  return "end";
+}
+
+/** Pure: turns a thrown SDK error into a failure. A 400 means this input was rejected, not an outage. */
+export function toFailure(err: unknown): Result<never> {
+  if (err instanceof Anthropic.BadRequestError) {
+    return fail(`anthropic: input rejected (${err.message})`, LLM_ERROR_CODES.rejectedInput);
+  }
+  if (err instanceof Anthropic.APIError) return fail(`anthropic: API error ${err.status ?? ""} ${err.message}`.trim());
+  return fail(`anthropic: ${err instanceof Error ? err.message : String(err)}`);
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createLlmClient } from "../../../lib/llm/client.ts";
 import { createFakeProvider } from "../../../lib/llm/fake.ts";
-import type { LlmUsage } from "../../../lib/llm/types.ts";
+import type { LlmProvider, LlmUsage } from "../../../lib/llm/types.ts";
 import { fakePipeline } from "./helpers.mts";
 
 function setup(respond: Parameters<typeof createFakeProvider>[0] = () => "hi") {
@@ -52,6 +52,24 @@ test("turns a throwing provider into a failed Result", async () => {
   assert.equal(r.ok, false);
   if (!r.ok) assert.match(r.error, /boom/);
   assert.equal(usages.length, 0);
+});
+
+test("a provider that stops early still reports its billed usage, then fails with the stop as code", async () => {
+  const usages: LlmUsage[] = [];
+  const cut: LlmProvider = {
+    name: "fake",
+    supportedMimeTypes: [],
+    async generate() {
+      return { ok: true, value: { text: '{"a":', tokensIn: 100, tokensOut: 8000, stop: "truncated" } };
+    },
+  };
+  const created = createLlmClient(fakePipeline(), [cut], (u) => usages.push(u));
+  assert.ok(created.ok);
+  const r = await created.value.generate({ task: "read", system: "s", prompt: "p" });
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.code, "truncated");
+  assert.equal(usages.length, 1);
+  assert.equal(usages[0].tokensOut, 8000);
 });
 
 test("modelLabel lists distinct provider:model pairs", () => {

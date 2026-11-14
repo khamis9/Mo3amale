@@ -69,6 +69,19 @@ test("a model failure fails the stage", async () => {
   assert.equal(r.ok, false);
 });
 
+test("a document the model rejects is unreadable; the other documents are still read", async () => {
+  const { ctx } = fakeCtx((req) =>
+    req.attachments?.[0].name === "d1.pdf"
+      ? Object.assign(new Error("PDF is corrupt"), { code: "rejected_input" })
+      : answer(),
+  );
+  const r = await readStage.run(state([doc("d1"), doc("d2")]), ctx);
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.data.documents[0].readable, false);
+  assert.match(r.value.data.documents[0].reason ?? "", /rejected by the model: .*PDF is corrupt/);
+  assert.equal(r.value.data.documents[1].readable, true);
+});
+
 test("an issue_date that is not YYYY-MM-DD fails the stage", async () => {
   const { ctx } = fakeCtx(() => answer({ issue_date: "12/03/2026" }));
   const r = await readStage.run(state([doc("d1")]), ctx);
