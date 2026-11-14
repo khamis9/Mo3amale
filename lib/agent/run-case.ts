@@ -2,6 +2,7 @@ import "server-only";
 import path from "node:path";
 import { loadConfig } from "../config/load.ts";
 import { createAnthropicProvider } from "../llm/anthropic.ts";
+import { createGroqProvider } from "../llm/groq.ts";
 import { fail, type Result } from "../result.ts";
 import { createSupabaseCaseStore } from "../supabase/case-store.ts";
 import { runPipeline, type PipelineSummary } from "./pipeline.ts";
@@ -20,5 +21,5 @@ export async function runCase(caseId: string): Promise<Result<PipelineSummary>> 
   } catch (err) {
     return fail(err instanceof Error ? err.message : String(err));
   }
-  return runPipeline(caseId, { config: config.value, providers: [createAnthropicProvider()], store });
+  return runPipeline(caseId, { config: config.value, providers: [createAnthropicProvider(), createGroqProvider()], store });
 }
