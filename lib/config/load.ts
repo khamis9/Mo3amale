@@ -47,6 +47,16 @@ export async function loadConfig(configDir: string): Promise<Result<LoadedConfig
     for (const [check, article] of Object.entries(category.value.legal_basis)) {
       if (!known.has(article)) return fail(`${file}: legal_basis "${check}" names "${article}", which is not in legal-library.json`);
     }
+    const fields = category.value.output_form.fields;
+    for (const field of fields) {
+      for (const anchor of field.variant_anchors ?? []) {
+        const target = fields.find((f) => f.key === anchor && f.key !== field.key);
+        // An optional anchor could be missing and silently stop anchoring anything.
+        if (!target || !target.required) {
+          return fail(`${file}: ${field.key}.variant_anchors names "${anchor}", which must be another required field`);
+        }
+      }
+    }
     for (const [kind, id] of Object.entries(category.value.drafts)) {
       const template = templates.value[id];
       if (!template) return fail(`${file}: drafts.${kind} names template "${id}", which is not in templates/`);

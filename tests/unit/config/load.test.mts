@@ -217,3 +217,37 @@ test("fails when a template of another kind fills the client_request slot", asyn
   const r = await loadWith(withDrafts("alpha", { client_request: "t.en" }), { "t.en.json": template("t.en", { kind: "case_summary" }) });
   assert.equal(r.ok, false);
 });
+
+const anchored = (anchors: string[], extra: unknown[] = []) =>
+  withFields("alpha", [
+    { key: "deceased_name", label: "Name", sources: ["death-record", "family-record"], required: true, format: "text", variant_anchors: anchors },
+    { key: "registry_id", label: "Registry id", sources: ["death-record", "family-record"], required: true, format: "text" },
+    ...extra,
+  ]);
+
+test("a field may name the fields that anchor a spelling variant", async () => {
+  const r = await loadConfig(await fixture(basePipeline(), { alpha: anchored(["registry_id"]), beta: baseCategory("beta") }));
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.value.categories.alpha.output_form.fields[0].variant_anchors, ["registry_id"]);
+  assert.equal(r.value.categories.alpha.output_form.fields[1].variant_anchors, undefined);
+});
+
+test("fails when an anchor is not a field of the playbook, or is the field itself", async () => {
+  for (const anchors of [["mother_name"], ["deceased_name"]]) {
+    const r = await loadConfig(await fixture(basePipeline(), { alpha: anchored(anchors), beta: baseCategory("beta") }));
+    assert.equal(r.ok, false, anchors.join());
+    if (!r.ok) assert.match(r.error, /variant_anchors/);
+  }
+});
+
+test("fails when an anchor field is optional: an anchor must always be checked", async () => {
+  const optional = { key: "locality", label: "Locality", sources: ["death-record"], required: false, format: "text" };
+  const r = await loadConfig(await fixture(basePipeline(), { alpha: anchored(["locality"], [optional]), beta: baseCategory("beta") }));
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /locality/);
+});
+
+test("fails when variant_anchors is empty", async () => {
+  const r = await loadConfig(await fixture(basePipeline(), { alpha: anchored([]), beta: baseCategory("beta") }));
+  assert.equal(r.ok, false);
+});

@@ -96,6 +96,9 @@ export const Mo3amleConfigSchema = z
                 sources: z.array(z.string().min(1)).min(1),
                 required: z.boolean(),
                 format: z.enum(["text", "date", "id_number", "amount"]),
+                // Other fields that must be found and agree before two spellings of this one
+                // count as the same person (PLAN.md: register number, locality, mother's name).
+                variant_anchors: z.array(z.string().min(1)).min(1).optional(),
               })
               .strict(),
           )
