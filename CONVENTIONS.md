@@ -13,22 +13,33 @@ A fixed **pipeline** (PLAN.md section 4) runs every case through the same stages
 ```
 app/                  Builder 2 only. UI. Calls lib/, never contains business logic.
 lib/
-  agent/              the pipeline: state machine, stage runners, prompts
-    pipeline.ts         runs stages in order, owns status transitions
-    stages/             one file per stage: read, classify, check, investigate, brief, draft
+  result.ts           Result<T>, ok(), fail()
+  case-status.ts      case statuses (mirrors the DB enum); pure, usable from UI and agent
+  config/             loads + validates /config with zod
+  agent/              the pipeline
+    pipeline.ts         runs stages in order, owns status transitions and the runs row
+    run-case.ts         the single entry point (wires config + Anthropic + Supabase)
+    store.ts            CaseStore interface + in-memory store for tests
+    outcome.ts          READY / BLOCKED / UNDETERMINED / NO_CATEGORY, from checks only
+    prompts.ts          system prompts and prompt builders
+    stages/             one file per real stage (read, classify) + stubs.ts
   llm/                provider-agnostic LLM interface + one adapter per provider (see section 6)
-  tools/              Barry's tools. One file each, strict zod in/out. No send tools (rule 1).
-  checks/             generic check library (REQUIRED_PRESENT, RECENCY, ...). Pure functions.
-  law/                legal library loader + citation guard
+  tools/              (later) Barry's tools. Strict zod in/out. No send tools (rule 1).
+  checks/             (later) generic check library (REQUIRED_PRESENT, RECENCY, ...). Pure functions.
+  law/                (later) legal library loader + citation guard
   supabase/           db access only (server.ts is the ONLY place the service key is read)
-config/               data per mo3amle type + the category list. Validated by zod on load.
+config/               pipeline.json + one mo3amle.<slug>.json per category. Validated on load.
 cases/                FAKE case bundles for tests/demo (every one labeled FAKE)
+scripts/              CLI entry points (npm run agent)
 supabase/migrations/  new file per schema change, never edit an applied one
-tests/                node:test, mirrors lib/ layout
+tests/unit/           DB-free unit tests (npm run test:unit), mirrors lib/
+tests/*.test.mts      database tests (npm test, needs SUPABASE_DB_URL)
 ```
 
 Rules:
 - Dependencies point one way: `app` → `lib/agent` → `lib/tools`, `lib/checks`, `lib/law`, `lib/llm` → `lib/supabase`. Never the reverse.
+- Inside `lib/`, `scripts/` and `tests/`: relative imports with an explicit `.ts` extension (`import { ok } from "../result.ts"`), no `@/` alias, no `enum`, no parameter properties, `import type` for type-only imports. Node runs these files directly. (`app/` may keep using `@/`.)
+- Pure modules (everything in `lib/` except `run-case.ts` and `lib/supabase/`) never import `server-only`, `next` or `@supabase/supabase-js`, so unit tests can load them.
 - Don't edit another lane's folder without asking (CLAUDE.md).
 - A new folder needs a one-line `README.md` saying what it is for.
 
