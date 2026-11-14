@@ -1,3 +1,5 @@
+> **Historical record.** These results measured the standalone Groq prototype (`lib/agent/run-case.mts`, extractor `document-fields-v4-json-instruction`), retired once its design was folded into the pipeline's extract and check stages. The pipeline stages use a reworded prompt and have not been measured live yet: rerun `npm run eval:cases -- --live --paced` for current numbers. The retired code is in git history (commit e43ce41).
+
 # Live evaluation record
 
 Date: 2026-11-14. Model: qwen/qwen3.8-27b on Groq, using an operator-confirmed Free-plan account. These are synthetic English document tests, not production or legal-accuracy benchmarks.

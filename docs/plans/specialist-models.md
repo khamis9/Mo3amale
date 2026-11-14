@@ -1,3 +1,5 @@
+> **Planning notes, partly historical.** The HTTP adapters described here (`createChatClient`, `createEmbeddingClient`, `createGuardClient`, `parseExtraction` in `lib/tools/inference.mts`) were retired with the Groq prototype; recover them from git history (commit e43ce41) if a specialist stage is built. Extraction now runs through `lib/llm/groq.ts` and the pipeline's extract stage. The deployment gaps and model notes below still apply.
+
 # Hosted model implementation
 
 The extraction-only runner and first free-plan profile are now implemented. Follow RUN_CASE.md for current commands and configuration. This document describes alternative hosted adapters and specialist deployment gaps. No paid call runs during discovery or tests. Model outputs are unverified proposals.

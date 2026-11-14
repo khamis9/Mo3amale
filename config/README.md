@@ -11,6 +11,6 @@ Data that drives the pipeline. No category is ever named in code.
 Add a category: add its slug to `pipeline.json` and create `mo3amle.<slug>.json`. No code change.
 
 TODO(_lawyer): confirm each description and fill the documents with the practitioner.
-`inheritance_deed` carries the four prototype fields from `mo3amle.inheritance-fake.json` so extraction can run;
+`inheritance_deed` carries the four fields the Groq prototype was evaluated on, so extraction can run;
 its document kinds and fields are FAKE test data, not confirmed legal requirements.
 Never invent fees: `amount` stays `null` until sourced.
