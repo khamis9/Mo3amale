@@ -44,6 +44,7 @@ export interface FakeBundle {
   category: string;
   documents: DocumentRecord[];
   files: Record<string, Uint8Array>; // storagePath -> bytes
+  sha256: Record<string, string>; // storagePath -> verified sha256 of those bytes
 }
 
 /** Reads and validates cases/<reference>/manifest.json and its page files. */
@@ -56,6 +57,7 @@ export async function loadFakeBundle(casesDir: string, reference: string): Promi
 
   const documents: DocumentRecord[] = [];
   const files: Record<string, Uint8Array> = {};
+  const hashes: Record<string, string> = {};
   for (const doc of manifest.value.documents) {
     const { file, sha256 } = doc.pages[0];
     let bytes: Uint8Array;
@@ -68,9 +70,10 @@ export async function loadFakeBundle(casesDir: string, reference: string): Promi
     if (createHash("sha256").update(bytes).digest("hex") !== sha256) return fail(`${reference}/${file}: sha256 mismatch`);
     const storagePath = `${reference}/${file}`;
     files[storagePath] = bytes;
+    hashes[storagePath] = sha256;
     documents.push({ id: doc.id, kind: doc.kind, fileName: file, storagePath, mimeType: "image/png" });
   }
-  return ok({ reference, category: manifest.value.category, documents, files });
+  return ok({ reference, category: manifest.value.category, documents, files, sha256: hashes });
 }
 
 /** Reads cases/<reference>/expected.json. Kept apart so the stages never see the labels. */
