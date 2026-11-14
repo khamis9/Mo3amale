@@ -63,7 +63,7 @@ export function createGroqProvider(opts: { fetcher?: typeof fetch; env?: Env } =
         });
       } catch {
         // The thrown error may echo the request; drop it. A timeout can happen after billing.
-        return fail("groq: network failure, usage unknown");
+        return fail("groq: network failure, usage unknown", LLM_ERROR_CODES.usageUnknown);
       }
       if (!res.ok) return httpFailure(res.status, await errorCode(res));
 
@@ -71,7 +71,7 @@ export function createGroqProvider(opts: { fetcher?: typeof fetch; env?: Env } =
       try {
         body = await res.json();
       } catch {
-        return fail("groq: answer is not JSON, usage unknown");
+        return fail("groq: answer is not JSON, usage unknown", LLM_ERROR_CODES.usageUnknown);
       }
       return parseCompletion(body);
     },
@@ -84,10 +84,14 @@ export function parseCompletion(body: unknown): Result<{ text: string; tokensIn:
   const choice = Array.isArray(b?.choices) && b.choices.length === 1
     ? (b.choices[0] as { message?: { content?: unknown }; finish_reason?: unknown })
     : null;
-  if (!choice || typeof choice.finish_reason !== "string") return fail("groq: malformed answer, usage unknown");
+  if (!choice || typeof choice.finish_reason !== "string") {
+    return fail("groq: malformed answer, usage unknown", LLM_ERROR_CODES.usageUnknown);
+  }
   const tokensIn = b.usage?.prompt_tokens;
   const tokensOut = b.usage?.completion_tokens;
-  if (!isCount(tokensIn) || !isCount(tokensOut)) return fail("groq: answer has no usage counts");
+  if (!isCount(tokensIn) || !isCount(tokensOut)) {
+    return fail("groq: answer has no usage counts", LLM_ERROR_CODES.usageUnknown);
+  }
   const text = typeof choice.message?.content === "string" ? choice.message.content : "";
   return ok({ text, tokensIn, tokensOut, stop: mapStop(choice.finish_reason) });
 }

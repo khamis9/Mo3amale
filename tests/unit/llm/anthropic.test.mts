@@ -60,3 +60,9 @@ test("generate fails without throwing when ANTHROPIC_API_KEY is not set", async 
     if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
   }
 });
+
+test("a connection failure or timeout may have been billed: code usage_unknown", () => {
+  const r = toFailure(new Anthropic.APIConnectionError({ message: "socket hang up" }));
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.code, "usage_unknown");
+});

@@ -155,3 +155,23 @@ test("a malformed answer fails", async () => {
   const r = await createGroqProvider({ fetcher, env }).generate("m", 500, req());
   assert.equal(r.ok, false);
 });
+
+test("failures after the request may have been billed carry code usage_unknown; HTTP errors do not", async () => {
+  const thrower = (async () => {
+    throw new Error("timeout");
+  }) as unknown as typeof fetch;
+  const notJson = (async () => new Response("not json", { status: 200 })) as unknown as typeof fetch;
+  const cases: [string, typeof fetch][] = [
+    ["network", thrower],
+    ["not json", notJson],
+    ["malformed", fakeFetch(200, { choices: [] }).fetcher],
+    ["no usage", fakeFetch(200, completion({ usage: undefined })).fetcher],
+  ];
+  for (const [why, fetcher] of cases) {
+    const r = await createGroqProvider({ fetcher, env }).generate("m", 500, req());
+    assert.equal(r.ok, false, why);
+    if (!r.ok) assert.equal(r.code, "usage_unknown", why);
+  }
+  const http = await createGroqProvider({ fetcher: fakeFetch(500, {}).fetcher, env }).generate("m", 500, req());
+  assert.ok(!http.ok && http.code !== "usage_unknown");
+});

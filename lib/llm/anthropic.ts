@@ -64,6 +64,10 @@ export function toFailure(err: unknown): Result<never> {
   if (err instanceof Anthropic.BadRequestError) {
     return fail(`anthropic: input rejected (${err.message})`, LLM_ERROR_CODES.rejectedInput);
   }
+  // A dropped connection or timeout may come after the call was billed (checked before APIError, its parent).
+  if (err instanceof Anthropic.APIConnectionError) {
+    return fail(`anthropic: connection failed, usage unknown (${err.message})`, LLM_ERROR_CODES.usageUnknown);
+  }
   if (err instanceof Anthropic.APIError) return fail(`anthropic: API error ${err.status ?? ""} ${err.message}`.trim());
   return fail(`anthropic: ${err instanceof Error ? err.message : String(err)}`);
 }

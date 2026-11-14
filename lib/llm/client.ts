@@ -5,11 +5,13 @@ import { LLM_TASKS, type LlmTask, type PipelineConfig } from "../config/schema.t
 import { fail, ok, type Result } from "../result.ts";
 import { LLM_ERROR_CODES, type LlmClient, type LlmProvider, type LlmUsage } from "./types.ts";
 
-/** Builds a client; fails if a task names a provider that is not registered. */
+/** Builds a client; fails if a task names a provider that is not registered.
+ *  onUnknownUsage fires for a call that may have been billed but reported no tokens. */
 export function createLlmClient(
   pipeline: PipelineConfig,
   providers: LlmProvider[],
   onUsage: (u: LlmUsage) => void,
+  onUnknownUsage: () => void = () => {},
 ): Result<LlmClient> {
   const byName = new Map(providers.map((p) => [p.name, p]));
   for (const task of LLM_TASKS) {
@@ -28,9 +30,13 @@ export function createLlmClient(
       try {
         res = await provider.generate(cfg.model, cfg.max_output_tokens, req);
       } catch (err) {
+        onUnknownUsage(); // an adapter that throws gave us no billing facts either
         return fail(`${provider.name}: ${err instanceof Error ? err.message : String(err)}`);
       }
-      if (!res.ok) return res;
+      if (!res.ok) {
+        if (res.code === LLM_ERROR_CODES.usageUnknown) onUnknownUsage();
+        return res;
+      }
       const price = pipeline.llm.pricing[cfg.model];
       const usage: LlmUsage = {
         provider: provider.name,

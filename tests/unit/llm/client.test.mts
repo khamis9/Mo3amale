@@ -81,3 +81,21 @@ test("supports() reflects the task's provider mime types", () => {
   assert.equal(client.supports("read", "image/png"), true);
   assert.equal(client.supports("read", "application/msword"), false);
 });
+
+test("a failure the provider marks usage_unknown is reported through onUnknownUsage", async () => {
+  let unknown = 0;
+  const provider = createFakeProvider(() => Object.assign(new Error("timeout"), { code: "usage_unknown" }));
+  const created = createLlmClient(fakePipeline(), [provider], () => {}, () => unknown++);
+  assert.ok(created.ok);
+  const r = await created.value.generate({ task: "read", system: "s", prompt: "p" });
+  assert.equal(r.ok, false);
+  assert.equal(unknown, 1);
+});
+
+test("an ordinary unbilled failure is not counted as unknown usage", async () => {
+  let unknown = 0;
+  const created = createLlmClient(fakePipeline(), [createFakeProvider(() => new Error("bad request"))], () => {}, () => unknown++);
+  assert.ok(created.ok);
+  await created.value.generate({ task: "read", system: "s", prompt: "p" });
+  assert.equal(unknown, 0);
+});

@@ -33,6 +33,7 @@ export const LLM_ERROR_CODES = {
   rejectedInput: "rejected_input", // the provider refused this input (corrupt file, too large); not an outage
   truncated: "truncated",
   refusal: "refusal",
+  usageUnknown: "usage_unknown", // the call may have been billed, but we never got its token counts
 } as const;
 
 export interface LlmProvider {
