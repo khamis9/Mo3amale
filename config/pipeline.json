@@ -30,7 +30,7 @@
       "extract": {
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
-        "max_output_tokens": 1200,
+        "max_output_tokens": 2000,
         "temperature": 0
       },
       "transcribe": {

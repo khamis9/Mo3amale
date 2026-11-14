@@ -2,9 +2,13 @@
 // The fixed pipeline runs every stage through executeStage; Barry's tools ask the
 // workspace to ensure a stage, which runs it (and what it depends on) at most once.
 
+import { z } from "zod";
 import { UNKNOWN_CATEGORY } from "../config/schema.ts";
+import { generateJson } from "../llm/generate-json.ts";
 import { fail, ok, type Result } from "../result.ts";
 import type { Checklist } from "./checklist.ts";
+import type { DocFact } from "./facts.ts";
+import { buildTranscribePrompt, TRANSCRIBE_SYSTEM } from "./prompts.ts";
 import type { MatterMemory, MemoryItem } from "./memory.ts";
 import { storeStageEffects } from "./stage-effects.ts";
 import { briefStage } from "./stages/brief.ts";
@@ -51,6 +55,10 @@ export async function executeStage(
   return ok(result.value.status);
 }
 
+/** Longest transcript kept for one document. */
+const MAX_TRANSCRIPT_CHARS = 20_000;
+const TranscriptSchema = z.object({ text: z.string().max(MAX_TRANSCRIPT_CHARS) });
+
 /** The category classify settled on, or "unknown" (also before classify has run). */
 export function categoryOf(state: CaseState): string {
   return state.results.classify?.data.category ?? UNKNOWN_CATEGORY;
@@ -62,6 +70,10 @@ export interface Workspace {
   ctx: RunContext;
   /** Full document texts read during this run, by document id. */
   transcripts: Map<string, string>;
+  /** A document's full text, transcribed by the model at most once per run. */
+  transcribe(documentId: string): Promise<Result<string>>;
+  /** Facts read from each document during this run, by document id. */
+  facts: Map<string, DocFact[]>;
   /** Barry's own checklist for this matter, once he has built one. */
   checklist: Checklist | null;
   /** The matter's earlier conversation and remembered items (loaded before the run). */
@@ -81,7 +93,32 @@ export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseSt
     state,
     ctx,
     transcripts: new Map(),
+    facts: new Map(),
     checklist: null,
+    async transcribe(documentId) {
+      const cached = ws.transcripts.get(documentId);
+      if (cached !== undefined) return ok(cached);
+      const doc = state.documents.find((d) => d.id === documentId);
+      if (!doc) return fail(`no document "${documentId}" in this case. Ids: ${state.documents.map((d) => d.id).join(", ")}`);
+      if (!doc.storagePath || !doc.mimeType || !ctx.llm.supports("transcribe", doc.mimeType)) {
+        return fail(`${doc.fileName ?? doc.id} can't be read: unsupported file type ${doc.mimeType ?? "unknown"}`);
+      }
+      const bytes = await ctx.loadDocumentBytes(doc);
+      if (!bytes.ok) return fail(`${doc.fileName ?? doc.id} could not be loaded`);
+      const answer = await generateJson(
+        ctx.llm,
+        {
+          task: "transcribe",
+          system: TRANSCRIBE_SYSTEM,
+          prompt: buildTranscribePrompt(doc),
+          attachments: [{ name: doc.fileName ?? doc.id, mimeType: doc.mimeType, data: bytes.value }],
+        },
+        TranscriptSchema,
+      );
+      if (!answer.ok) return answer;
+      ws.transcripts.set(doc.id, answer.value.text);
+      return ok(answer.value.text);
+    },
     memory,
     async remember(item) {
       const saved = await store.saveMemory(ids.caseId, ids.runId, item);

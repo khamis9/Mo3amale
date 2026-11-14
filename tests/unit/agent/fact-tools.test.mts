@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { askBarry } from "../../../lib/agent/loop.ts";
+import { FACTS_SYSTEM } from "../../../lib/agent/prompts.ts";
+import { createMemoryStore } from "../../../lib/agent/store.ts";
+import { createFakeProvider } from "../../../lib/llm/fake.ts";
+import type { LlmRequest } from "../../../lib/llm/types.ts";
+import { doc, fakeCase, fakeConfig } from "./helpers.mts";
+
+const tool = (name: string, input: Record<string, unknown> = {}) => JSON.stringify({ type: "tool", tool: name, input, why: "FAKE" });
+const answer = (text: string) => JSON.stringify({ type: "answer", text, citations: [] });
+
+const TEXTS: Record<string, string> = {
+  "sale.png": "FAKE SALE CONTRACT\nSeller: FAKE Karim Saad\nPlot number: FAKE-PLOT-512\nPrice: 100 FAKE units",
+  "statement.png": "FAKE PROPERTY STATEMENT\nOwner: Saad, FAKE Karim\nPlot number: FAKE-PLOT-513",
+};
+
+/** Facts the model "reads" from each document; the last sale fact quotes words that aren't there. */
+const FACTS: Record<string, unknown[]> = {
+  "sale.png": [
+    { key: "seller_name", category: "party", label: "Seller", value: "FAKE Karim Saad", quote: "Seller: FAKE Karim Saad" },
+    { key: "plot_number", category: "identifier", label: "Plot number", value: "FAKE-PLOT-512", quote: "Plot number: FAKE-PLOT-512" },
+    { key: "price", category: "amount", label: "Price", value: "200 FAKE units", quote: "Price: 200 FAKE units" },
+  ],
+  "statement.png": [
+    { key: "seller_name", category: "party", label: "Owner", value: "Saad, FAKE Karim", quote: "Owner: Saad, FAKE Karim" },
+    { key: "plot_number", category: "identifier", label: "Plot number", value: "FAKE-PLOT-513", quote: "Plot number: FAKE-PLOT-513" },
+  ],
+};
+
+function setup(script: string[]) {
+  const calls: LlmRequest[] = [];
+  let next = 0;
+  const provider = createFakeProvider((_m, req) => {
+    calls.push(req);
+    if (req.task === "transcribe") return JSON.stringify({ text: TEXTS[req.attachments?.[0]?.name ?? ""] });
+    if (req.task === "extract" && req.system === FACTS_SYSTEM) {
+      const name = Object.keys(TEXTS).find((n) => req.prompt.includes(`Document: ${n}`)) ?? "";
+      return JSON.stringify({ facts: FACTS[name] });
+    }
+    return script[Math.min(next++, script.length - 1)];
+  });
+  const documents = [
+    doc("s1", { fileName: "sale.png", mimeType: "image/png", storagePath: "FAKE/s1.png" }),
+    doc("p1", { fileName: "statement.png", mimeType: "image/png", storagePath: "FAKE/p1.png" }),
+  ];
+  const store = createMemoryStore({
+    case: fakeCase({ status: "QUEUED" }),
+    documents,
+    files: { "FAKE/s1.png": new Uint8Array([1]), "FAKE/p1.png": new Uint8Array([1]) },
+  });
+  const ask = (request: string) => askBarry("case-1", request, { config: fakeConfig(), providers: [provider], store, today: "2026-11-15" });
+  return { ask, calls, agent: () => calls.filter((c) => c.task === "agent") };
+}
+
+test("extract_facts reads any document, with no playbook, and flags facts whose quote isn't in the text", async () => {
+  const { ask, agent } = setup([tool("extract_facts", { document_id: "s1" }), answer("ok")]);
+  const r = await ask("What does the sale contract say?");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  const prompt = agent()[1].prompt;
+  assert.match(prompt, /"key":"seller_name".*"verified":true/);
+  assert.match(prompt, /"value":"200 FAKE units","quote":"Price: 200 FAKE units","verified":false/);
+  assert.match(prompt, /1 facts were not found word for word/);
+});
+
+test("compare_documents finds the conflicting plot number and the spelling variant of the seller", async () => {
+  const { ask, agent } = setup([tool("compare_documents"), answer("The plot numbers differ.")]);
+  const r = await ask("Do the contract and the statement agree?");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  const prompt = agent()[1].prompt;
+  assert.match(prompt, /"conflicts":\[\{"key":"plot_number"/);
+  assert.match(prompt, /"spelling_variants":\[\{"key":"seller_name"/);
+  assert.match(prompt, /not that they are authentic/);
+});
+
+test("find_in_documents quotes matching lines across documents; each document is transcribed once per request", async () => {
+  const { ask, agent, calls } = setup([
+    tool("find_in_documents", { query: "plot number", document_ids: null }),
+    tool("compare_documents"),
+    tool("extract_facts", { document_id: "s1" }),
+    answer("Found it."),
+  ]);
+  const r = await ask("Where is the plot number mentioned?");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.match(agent()[1].prompt, /"document":"sale.png","line":3,"text":"Plot number: FAKE-PLOT-512"/);
+  assert.match(agent()[1].prompt, /"document":"statement.png","line":3,"text":"Plot number: FAKE-PLOT-513"/);
+  assert.equal(calls.filter((c) => c.task === "transcribe").length, 2); // cached across the three tools
+  assert.equal(calls.filter((c) => c.system === FACTS_SYSTEM).length, 2); // facts cached too
+  assert.deepEqual(r.value.steps.map((s) => s.ok), [true, true, true]);
+});
+
+test("an answer may cite a line found by find_in_documents: it checks against the transcript", async () => {
+  const { ask } = setup([
+    tool("find_in_documents", { query: "FAKE-PLOT-513", document_ids: ["p1"] }),
+    JSON.stringify({ type: "answer", text: "The statement says 513.", citations: [{ kind: "document", document_id: "p1", quote: "Plot number: FAKE-PLOT-513" }] }),
+  ]);
+  const r = await ask("What plot does the statement name?");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.citations[0].verified, true);
+});

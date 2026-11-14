@@ -2,16 +2,8 @@
 // Full texts are what Barry's quotes are checked against (check_against, the answer guard).
 
 import { z } from "zod";
-import { generateJson } from "../../llm/generate-json.ts";
-import { fail } from "../../result.ts";
-import { buildTranscribePrompt, TRANSCRIBE_SYSTEM } from "../prompts.ts";
 import { NoInput, reply } from "./shared.ts";
 import { defineTool } from "./types.ts";
-
-/** Longest transcript kept for one document. */
-const MAX_TRANSCRIPT_CHARS = 20_000;
-
-const TranscriptSchema = z.object({ text: z.string().max(MAX_TRANSCRIPT_CHARS) });
 
 export const readDocuments = defineTool({
   name: "read_documents",
@@ -40,29 +32,10 @@ export const readDocument = defineTool({
   inputExample: { document_id: "<id from case_overview>" },
   input: z.object({ document_id: z.string().min(1) }).strict(),
   async run({ document_id }, ctx) {
-    const ws = ctx.workspace;
-    const doc = ws.state.documents.find((d) => d.id === document_id);
-    if (!doc) return fail(`no document "${document_id}" in this case. Ids: ${ws.state.documents.map((d) => d.id).join(", ")}`);
-    const cached = ws.transcripts.get(doc.id);
-    if (cached !== undefined) return reply({ document_id: doc.id, file: doc.fileName, text: cached });
-    if (!doc.storagePath || !doc.mimeType || !ws.ctx.llm.supports("transcribe", doc.mimeType)) {
-      return fail(`${doc.fileName ?? doc.id} can't be read: unsupported file type ${doc.mimeType ?? "unknown"}`);
-    }
-    const bytes = await ws.ctx.loadDocumentBytes(doc);
-    if (!bytes.ok) return fail(`${doc.fileName ?? doc.id} could not be loaded`);
-    const answer = await generateJson(
-      ws.ctx.llm,
-      {
-        task: "transcribe",
-        system: TRANSCRIBE_SYSTEM,
-        prompt: buildTranscribePrompt(doc),
-        attachments: [{ name: doc.fileName ?? doc.id, mimeType: doc.mimeType, data: bytes.value }],
-      },
-      TranscriptSchema,
-    );
-    if (!answer.ok) return answer;
-    ws.transcripts.set(doc.id, answer.value.text);
-    return reply({ document_id: doc.id, file: doc.fileName, text: answer.value.text });
+    const text = await ctx.workspace.transcribe(document_id);
+    if (!text.ok) return text;
+    const doc = ctx.workspace.state.documents.find((d) => d.id === document_id);
+    return reply({ document_id, file: doc?.fileName ?? null, text: text.value });
   },
 });
 
