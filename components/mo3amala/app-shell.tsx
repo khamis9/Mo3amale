@@ -36,6 +36,8 @@ export function Logo({ tone = "ink", className }: { tone?: "ink" | "paper"; clas
 /** Ink top bar (logo, breadcrumbs, user menu) + content. No sidebar. */
 export function AppShell({ breadcrumbs = [], children, width = "default" }: AppShellProps) {
   const container = cn("mx-auto w-full px-6", width === "default" ? "max-w-[1200px]" : "max-w-[1440px]")
+  // The bar keeps one width on every page, so the logo and menu don't jump between pages.
+  const bar = "mx-auto w-full max-w-[1440px] px-6"
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <a
@@ -45,8 +47,8 @@ export function AppShell({ breadcrumbs = [], children, width = "default" }: AppS
         Skip to content
       </a>
       <header className="on-ink sticky top-0 z-40 bg-ink text-paper">
-        <div className={cn(container, "flex h-14 items-center gap-5")}>
-          <Link href="/cases" className="shrink-0 rounded-md">
+        <div className={cn(bar, "flex h-14 items-center gap-5")}>
+          <Link href="/cases" className="flex shrink-0 rounded-md">
             <Logo tone="paper" />
           </Link>
           {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
