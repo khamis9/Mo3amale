@@ -10,7 +10,10 @@ const classify = (category: string): StageResults["classify"] => ({
 const extract = (status: StageStatus): StageResults["extract"] => ({ status, data: { fields: [], skipped: [] } });
 const check = (status: StageStatus, statuses: ("pass" | "warn" | "fail")[] = []): StageResults["check"] => ({
   status,
-  data: { checks: statuses.map((s, i) => ({ key: `k${i}`, status: s })) },
+  data: {
+    fields: [],
+    checks: statuses.map((s, i) => ({ key: `required_field:k${i}`, type: "required_field" as const, subject: `k${i}`, status: s, detail: "" })),
+  },
 });
 
 test("unknown category -> NO_CATEGORY", () => {

@@ -198,3 +198,44 @@ test("a playbook with fields: extract runs for real, the case still is not READY
     { key: "deceased_name", value: "FAKE Marie", documentId: "d1", page: 1, quote: "FAKE Marie" },
   ]);
 });
+
+/** Runs a one-document case on an alpha playbook with the given status; the model reads `name` as `value`. */
+async function runOnPlaybook(playbookStatus: "stub" | "active", value: string | null) {
+  const config = fakeConfig();
+  config.categories.alpha.status = playbookStatus;
+  config.categories.alpha.output_form.fields = [
+    { key: "name", label: "Name", sources: ["death-record"], required: true, format: "text" },
+  ];
+  const obs = value === null ? { value: null, page: null, quote: null } : { value, page: 1, quote: value };
+  const respond = (req: LlmRequest) =>
+    req.task === "read" ? READ : req.task === "extract" ? JSON.stringify({ fields: { name: obs } }) : classifyAs("alpha");
+  const documents = [doc("d1", { kind: "death-record" })];
+  const store = createMemoryStore({
+    case: fakeCase({ status: "QUEUED", summary: "FAKE note" }),
+    documents,
+    files: { [documents[0].storagePath as string]: new Uint8Array([1]) },
+  });
+  const r = await runPipeline("case-1", { config, providers: [createFakeProvider((_m, req) => respond(req))], store });
+  return { r, store };
+}
+
+test("active playbook, every check passes: READY and READY_TO_DRAFT, nothing verified", async () => {
+  const { r, store } = await runOnPlaybook("active", "FAKE Marie");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.outcome, "READY");
+  assert.equal(store.current().status, "READY_TO_DRAFT");
+});
+
+test("active playbook, a required field missing: BLOCKED and NEEDS_CLARIFICATION", async () => {
+  const { r, store } = await runOnPlaybook("active", null);
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.outcome, "BLOCKED");
+  assert.equal(store.current().status, "NEEDS_CLARIFICATION");
+});
+
+test("stub playbook with all checks passing still never reaches READY", async () => {
+  const { r, store } = await runOnPlaybook("stub", "FAKE Marie");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.outcome, "UNDETERMINED");
+  assert.equal(store.current().status, "REVIEWING");
+});

@@ -2,6 +2,7 @@
 // typed data marked "done" (real work) or "stub" (placeholder, never verified).
 
 import type { CaseStatus } from "../../case-status.ts";
+import type { CheckResult, ConsolidatedField } from "../../checks/fields.ts";
 import type { LoadedConfig } from "../../config/schema.ts";
 import type { LlmClient } from "../../llm/types.ts";
 import type { Result } from "../../result.ts";
@@ -51,7 +52,7 @@ export interface StageDataMap {
   read: { documents: ReadDocument[] };
   classify: { category: string; rawCategory: string | null; confidence: number; reason: string };
   extract: { fields: ExtractedField[]; skipped: { documentId: string; reason: string }[] };
-  check: { checks: { key: string; status: "pass" | "warn" | "fail" }[] };
+  check: { fields: ConsolidatedField[]; checks: CheckResult[] };
   investigate: { exceptions: { checkKey: string; route: "auto" | "client" | "lawyer" }[] };
   brief: { sections: { heading: string; body: string }[] };
   draft: { drafts: { kind: string; body: string }[] };
