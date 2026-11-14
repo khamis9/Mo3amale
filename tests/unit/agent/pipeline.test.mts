@@ -1,0 +1,124 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runPipeline } from "../../../lib/agent/pipeline.ts";
+import { createMemoryStore } from "../../../lib/agent/store.ts";
+import { createFakeProvider } from "../../../lib/llm/fake.ts";
+import type { LlmRequest } from "../../../lib/llm/types.ts";
+import type { CaseStatus } from "../../../lib/case-status.ts";
+import { doc, fakeCase, fakeConfig } from "./helpers.mts";
+
+const READ = JSON.stringify({ kind_guess: "deed", language: "ar", issue_date: null, summary: "FAKE summary" });
+const classifyAs = (category: string, confidence = 0.9) => JSON.stringify({ category, confidence, reason: "FAKE" });
+
+function setup(opts: { classify?: string; status?: CaseStatus; docs?: number } = {}) {
+  const calls: LlmRequest[] = [];
+  const respond = (req: LlmRequest) => (req.task === "read" ? READ : (opts.classify ?? classifyAs("alpha")));
+  const provider = createFakeProvider((_m, req) => (calls.push(req), respond(req)));
+  const documents = Array.from({ length: opts.docs ?? 2 }, (_, i) => doc(`d${i + 1}`));
+  const store = createMemoryStore({
+    case: fakeCase({ status: opts.status ?? "QUEUED", summary: "FAKE note" }),
+    documents,
+    files: Object.fromEntries(documents.map((d) => [d.storagePath as string, new Uint8Array([1])])),
+  });
+  const run = () => runPipeline("case-1", { config: fakeConfig(), providers: [provider], store });
+  return { store, calls, run };
+}
+
+test("known category: all seven stages run, five are stubs, outcome UNDETERMINED", async () => {
+  const { store, run } = setup();
+  const r = await run();
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.outcome, "UNDETERMINED");
+  assert.equal(r.value.category, "alpha");
+  assert.deepEqual(
+    r.value.stages.map((s) => `${s.name}:${s.status}`),
+    ["read:done", "classify:done", "extract:stub", "check:stub", "investigate:stub", "brief:stub", "draft:stub"],
+  );
+  assert.equal(store.current().mo3amleType, "alpha");
+  assert.equal(store.current().status, "REVIEWING");
+  assert.equal(store.stageResults.length, 7);
+});
+
+test("unknown category: only read, classify, brief run; outcome NO_CATEGORY; category stays null", async () => {
+  const { store, run } = setup({ classify: classifyAs("gamma") });
+  const r = await run();
+  assert.ok(r.ok);
+  assert.equal(r.value.outcome, "NO_CATEGORY");
+  assert.equal(r.value.category, "unknown");
+  assert.deepEqual(
+    r.value.stages.map((s) => `${s.name}:${s.status}`),
+    ["read:done", "classify:done", "extract:skipped", "check:skipped", "investigate:skipped", "brief:stub", "draft:skipped"],
+  );
+  assert.equal(store.current().mo3amleType, null);
+  assert.equal(store.stageResults.length, 3);
+});
+
+test("one run row is written with summed usage", async () => {
+  const { store, run } = setup();
+  const r = await run();
+  assert.ok(r.ok);
+  assert.deepEqual({ in: r.value.usage.tokensIn, out: r.value.usage.tokensOut }, { in: 30, out: 15 });
+  assert.equal(store.runs.length, 1);
+  assert.equal(store.runs[0].modelLabel, "fake:m-classify,fake:m-read");
+  const totals = store.runs[0].totals as { tokensIn: number; tokensOut: number; costUsd: number; minutes: number };
+  assert.equal(totals.tokensIn, 30);
+  assert.equal(totals.tokensOut, 15);
+  assert.ok(totals.costUsd > 0);
+  assert.ok(totals.minutes >= 0);
+  assert.ok(store.stageResults.every((s) => s.runId === store.runs[0].id));
+});
+
+test("a failing stage records the failure, logs the run and returns an error", async () => {
+  const { store, run } = setup({ classify: "not json" });
+  const r = await run();
+  assert.equal(r.ok, false);
+  const failed = store.stageResults.find((s) => s.stage === "classify");
+  assert.equal(failed?.status, "failed");
+  assert.match(failed?.error ?? "", /JSON/);
+  assert.ok(store.audits.some((a) => a.eventType === "pipeline_failed" && a.detail.stage === "classify"));
+  const totals = store.runs[0].totals as { tokensIn: number } | null;
+  assert.equal(totals?.tokensIn, 30);
+  assert.equal(store.current().status, "REVIEWING");
+});
+
+test("refuses a COMPLETED case with no writes and no model calls", async () => {
+  const { store, calls, run } = setup({ status: "COMPLETED" });
+  const r = await run();
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /FAKE-T1 is COMPLETED/);
+  assert.equal(calls.length, 0);
+  assert.equal(store.runs.length, 0);
+  assert.equal(store.stageResults.length, 0);
+  assert.equal(store.audits.length, 0);
+  assert.equal(store.current().status, "COMPLETED");
+});
+
+test("refuses AWAITING_APPROVAL, AWAITING_PAYMENT, ARCHIVING and BLOCKED", async () => {
+  for (const status of ["AWAITING_APPROVAL", "AWAITING_PAYMENT", "ARCHIVING", "BLOCKED"] as const) {
+    const { store, calls, run } = setup({ status });
+    const r = await run();
+    assert.equal(r.ok, false, status);
+    assert.equal(calls.length + store.runs.length, 0, status);
+  }
+});
+
+test("re-running a REVIEWING case does not call advanceStatus again", async () => {
+  const { store, run } = setup({ status: "REVIEWING" });
+  await run();
+  assert.equal(store.statusChanges.length, 0);
+});
+
+test("a stub pipeline never sets READY_TO_DRAFT", async () => {
+  const { store, run } = setup();
+  await run();
+  assert.equal(store.statusChanges.includes("READY_TO_DRAFT"), false);
+});
+
+test("the audit trail ends with pipeline_finished carrying runId, outcome and category", async () => {
+  const { store, run } = setup();
+  const r = await run();
+  assert.ok(r.ok);
+  const last = store.audits.at(-1);
+  assert.equal(last?.eventType, "pipeline_finished");
+  assert.deepEqual(last?.detail, { runId: r.value.runId, outcome: "UNDETERMINED", category: "alpha" });
+});
