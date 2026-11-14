@@ -7,19 +7,12 @@ import type { CheckResult } from "../../checks/fields.ts";
 import { citableArticle, containsVerbatim } from "../../law/library.ts";
 import { ok } from "../../result.ts";
 import { decideOutcome } from "../outcome.ts";
+import { CHECK_ROUTE } from "../routes.ts";
 import type { BriefBody, BriefCitation, CaseState, ExtractedField, RunContext, Stage } from "./types.ts";
 
 type Issue = BriefBody["issues"][number];
 
 const DECISION = { READY: "READY", BLOCKED: "BLOCKED", NO_CATEGORY: "NO_PLAYBOOK", UNDETERMINED: "UNDETERMINED" } as const;
-
-/** Who acts on a failed check: the client supplies documents, the lawyer settles the rest. */
-const ROUTE: Record<CheckResult["type"], Issue["route"]> = {
-  required_document: "client",
-  required_field: "client",
-  consistent: "lawyer",
-  date_format: "lawyer",
-};
 
 class Citations {
   list: BriefCitation[] = [];
@@ -103,7 +96,7 @@ function playbookBrief(state: CaseState, ctx: RunContext, playbook: Mo3amleConfi
       id: `issue:${c.key}`,
       severity: c.status === "fail" ? "blocking" : "warning",
       ...describe(c, playbook, state, seen),
-      route: ROUTE[c.type],
+      route: CHECK_ROUTE[c.type],
       citations: seen.map((o) => cite.document(o)),
     };
     const basis = playbook.legal_basis[c.key];
