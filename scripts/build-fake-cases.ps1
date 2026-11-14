@@ -46,7 +46,7 @@ foreach ($spec in $specs) {
     $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
     $documents += @{ id="$($spec.Reference)-$kind"; kind=$kind; is_fake=$true; pages=@(@{ number=1; file="$kind.png"; sha256=$hash }) }
   }
-  $manifest = @{ reference=$spec.Reference; category='inheritance-fake'; is_fake=$true; variant=$spec.Variant; documents=@($documents) }
+  $manifest = @{ reference=$spec.Reference; category='inheritance_deed'; is_fake=$true; variant=$spec.Variant; documents=@($documents) }
   $fields = @{ deceased_name=$spec.Name; death_date=$spec.Date; registry_id=$spec.Registry; applicant_name=$spec.Applicant }
   $flags = @()
   if ($spec.Variant -eq 'missing') { $flags = @('missing_document:family-record','missing_field:applicant_name') }

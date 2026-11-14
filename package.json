@@ -10,7 +10,7 @@
     "models:discover": "node scripts/inference-models.mjs",
     "test:inference": "node --conditions=react-server --test tests/inference.test.mts",
     "test:agent": "node --conditions=react-server --test tests/agent.test.mts tests/legal-library.test.mts",
-    "eval:cases": "node --conditions=react-server --env-file-if-exists=.env.local scripts/eval-cases.mts",
+    "eval:cases": "node --env-file-if-exists=.env.local scripts/eval-cases.mts",
     "eval:summary": "node --conditions=react-server scripts/summarize-evals.mts",
     "demo:case": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file-if-exists=.env.local scripts/demo-case.mts",
     "inference:check": "node --env-file-if-exists=.env.local scripts/check-inference.mts",

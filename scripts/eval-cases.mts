@@ -1,78 +1,106 @@
-import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+/**
+ * Scores the pipeline's extract + check stages on the FAKE bundles in cases/.
+ *
+ *   npm run eval:cases                       offline: validate bundles and labels, no model calls
+ *   npm run eval:cases -- --live [--paced]   call the extract model configured in config/pipeline.json
+ *   npm run eval:cases -- FAKE-0003 --live   one case
+ *
+ * Writes output/evals/latest-<mode>.json. Never prints env values. A failed model
+ * call stops the run: an outage or rate limit must not trigger more requests.
+ */
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { loadBundle } from "../lib/agent/fixtures.mts";
-import { validateBundle, runCase, type Category, type Deployment } from "../lib/agent/run-case.mts";
-import { evaluateResult, type ExpectedCase } from "../lib/agent/evaluate.mts";
-import { createChatClient } from "../lib/tools/inference.mts";
+import { loadConfig } from "../lib/config/load.ts";
+import { loadExpected, loadFakeBundle } from "../lib/eval/bundle.ts";
+import { evalCase } from "../lib/eval/run-eval-case.ts";
+import { createAnthropicProvider } from "../lib/llm/anthropic.ts";
+import { createLlmClient } from "../lib/llm/client.ts";
+import { createGroqProvider } from "../lib/llm/groq.ts";
+import type { LlmUsage } from "../lib/llm/types.ts";
 
-const readJson = async (file: string) => JSON.parse(await readFile(resolve(file), "utf8"));
+/** The free extraction tier is rate limited per minute; --paced waits this long between cases. */
+const PACE_MS = 60_000;
+
 const args = process.argv.slice(2);
 const live = args.includes("--live");
 const paced = args.includes("--paced");
-const reference = args.find(a => /^FAKE-\d{4}$/.test(a));
-if (args.some(a => a !== "--live" && a !== "--offline" && a !== "--paced" && a !== reference)) throw new Error("Unknown argument");
-if (live && args.includes("--offline")) throw new Error("Choose either --offline or --live");
-const references = reference ? [reference] : [1, 2, 3, 4, 5].map(n => `FAKE-${String(n).padStart(4, "0")}`);
-const category = await readJson("config/mo3amle.inheritance-fake.json") as Category;
-const profiles = await readJson("config/inference.deployments.json");
-const deployment = profiles.deployments[profiles.selected] as Deployment;
-const report: {
-  mode: string; model: string | null; modelPassRate: number | null; generatedAt: string;
-  plannedCases: number; skippedCases: number;
-  netCostBasis: string; cases: Record<string, unknown>[];
-} = { mode: live ? "live" : "offline_fixture_validation", model: live ? deployment.model : null, generatedAt: new Date().toISOString(),
-  modelPassRate: null, plannedCases: references.length, skippedCases: 0,
-  netCostBasis: live ? "operator_confirmed_groq_free_plan_not_invoice_reconciled" : "no_inference", cases: [] };
+const only = args.find((a) => /^FAKE-\d{4}$/.test(a));
+const unknownArg = args.find((a) => a !== "--live" && a !== "--paced" && a !== only);
+if (unknownArg) fail(`unknown argument: ${unknownArg}`);
 
-if (live) {
-  if (process.env.INFERENCE_ALLOW_NETWORK !== "true" || process.env.GROQ_FREE_TIER_CONFIRMED !== "true") {
-    throw new Error("Live calls disabled. Confirm your Groq account is on the FREE plan, then set INFERENCE_ALLOW_NETWORK=true and GROQ_FREE_TIER_CONFIRMED=true locally. No paid fallback exists.");
+const casesDir = path.join(process.cwd(), "cases");
+const references = only ? [only] : ["FAKE-0001", "FAKE-0002", "FAKE-0003", "FAKE-0004", "FAKE-0005"];
+
+const config = await loadConfig(path.join(process.cwd(), "config"));
+if (!config.ok) fail(config.error);
+
+// Offline validation runs in both modes: never spend tokens on a broken fixture.
+const prepared = [];
+for (const reference of references) {
+  const bundle = await loadFakeBundle(casesDir, reference);
+  if (!bundle.ok) fail(bundle.error);
+  const expected = await loadExpected(casesDir, reference);
+  if (!expected.ok) fail(expected.error);
+  const playbook = config.value.categories[bundle.value.category];
+  if (!playbook) fail(`${reference}: category "${bundle.value.category}" is not in config`);
+  const want = playbook.output_form.fields.map((f) => f.key).sort().join(",");
+  if (Object.keys(expected.value.fields).sort().join(",") !== want) {
+    fail(`${reference}: expected.json fields do not match the ${bundle.value.category} playbook fields`);
   }
-  if (!process.env.GROQ_API_KEY) throw new Error("Set GROQ_API_KEY in .env.local; never paste it in chat.");
+  prepared.push({ reference, bundle: bundle.value, expected: expected.value });
 }
 
-const ledger = live ? (await import("../lib/supabase/run-ledger.mts")).createRunLedger() : null;
-const chat = live ? createChatClient({ endpoint: deployment.endpoint, model: deployment.model, token: process.env.GROQ_API_KEY! }) : null;
-let passed = 0;
-for (const ref of references) {
-  const bundle = await loadBundle(ref);
-  validateBundle(bundle, category);
-  // Labels are read by the evaluator only; runCase receives bundle + category.
-  const expected = await readJson(`cases/${ref}/expected.json`) as ExpectedCase;
-  if (Object.keys(expected.fields).sort().join() !== category.fields.map(f => f.key).sort().join() ||
-      expected.verified !== false || expected.actions_executed !== 0 || !Array.isArray(expected.required_flags)) {
-    throw new Error(`INVALID_EXPECTED_LABELS:${ref}`);
+const report: Record<string, unknown> & { cases: Record<string, unknown>[] } = {
+  mode: live ? "live" : "offline_fixture_validation",
+  generatedAt: new Date().toISOString(),
+  extractModel: live ? `${config.value.pipeline.llm.tasks.extract.provider}:${config.value.pipeline.llm.tasks.extract.model}` : null,
+  plannedCases: references.length,
+  passRate: null,
+  cases: [],
+};
+
+if (!live) {
+  for (const p of prepared) report.cases.push({ reference: p.reference, fixtureValid: true, documents: p.bundle.documents.length });
+} else {
+  let usage: LlmUsage[] = [];
+  const client = createLlmClient(config.value.pipeline, [createAnthropicProvider(), createGroqProvider()], (u) => usage.push(u));
+  if (!client.ok) fail(client.error);
+  let passed = 0;
+  for (const [i, p] of prepared.entries()) {
+    if (paced && i > 0) {
+      console.log(JSON.stringify({ event: "pacing", waitSeconds: PACE_MS / 1000 }));
+      await delay(PACE_MS);
+    }
+    usage = [];
+    const started = Date.now();
+    const r = await evalCase(p.bundle, p.expected, config.value, client.value);
+    const spent = {
+      calls: usage.length,
+      tokensIn: usage.reduce((n, u) => n + u.tokensIn, 0),
+      tokensOut: usage.reduce((n, u) => n + u.tokensOut, 0),
+      costUsd: usage.reduce((n, u) => n + u.costUsd, 0),
+      minutes: (Date.now() - started) / 60000,
+    };
+    if (!r.ok) {
+      report.cases.push({ reference: p.reference, error: r.error, usage: spent });
+      console.log(JSON.stringify({ event: "case_failed", reference: p.reference, error: r.error }));
+      break;
+    }
+    if (r.value.passed) passed++;
+    report.cases.push({ reference: p.reference, ...r.value, usage: spent });
+    console.log(JSON.stringify({ event: "case_graded", reference: p.reference, passed: r.value.passed, failures: r.value.failures }));
   }
-  if (!live) {
-    report.cases.push({ reference: ref, fixtureValid: true, documentCount: bundle.documents.length });
-    continue;
-  }
-  if (paced) {
-    console.log(JSON.stringify({ event: "free_tier_pacing", reference: ref, waitSeconds: 60 }));
-    await delay(60_000);
-  }
-  const result = await runCase(bundle, category, { deployment, confirmedFreeAccount: true, ledger: ledger!, chat: chat! });
-  const grade = evaluateResult(result, expected);
-  if (grade.passed) passed++;
-  report.cases.push({ reference: ref, ...grade, result });
-  console.log(JSON.stringify({ event: "case_completed", reference: ref, passed: grade.passed, status: result.status }));
-  // A rate limit, unknown usage, or failed call must not trigger more requests.
-  if (result.status === "failed") break;
+  if (report.cases.length === references.length) report.passRate = passed / references.length;
+  if (passed !== references.length) process.exitCode = 1;
 }
-report.skippedCases = references.length - report.cases.length;
-if (live && report.skippedCases === 0) report.modelPassRate = passed / references.length;
+
 await mkdir("output/evals", { recursive: true });
-const output = live ? "output/evals/latest-live.json" : "output/evals/latest-offline.json";
+const output = `output/evals/latest-${live ? "live" : "offline"}.json`;
 await writeFile(output, JSON.stringify(report, null, 2) + "\n");
-if (live) {
-  await mkdir("output/evals/runs", { recursive: true });
-  for (const item of report.cases) {
-    const runId = (item.result as { runId: string }).runId;
-    const caseReport = { ...report, cases: [item], plannedCases: 1, skippedCases: 0, modelPassRate: item.passed ? 1 : 0 };
-    await writeFile(`output/evals/runs/${runId}.json`, JSON.stringify(caseReport, null, 2) + "\n");
-    await writeFile(`output/evals/${item.reference}-live.json`, JSON.stringify(caseReport, null, 2) + "\n");
-  }
+console.log(JSON.stringify({ mode: report.mode, cases: report.cases.length, passRate: report.passRate, output }, null, 2));
+
+function fail(message: string): never {
+  console.error(`error: ${message}`);
+  process.exit(1);
 }
-console.log(JSON.stringify({ mode: report.mode, casesChecked: report.cases.length, modelPassRate: report.modelPassRate, output }, null, 2));
-if (live && (passed !== references.length)) process.exitCode = 1;
