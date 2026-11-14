@@ -41,7 +41,7 @@ plans for specialist models (OCR, embeddings, prompt guard) are in
 | `npm test` | Everything, including the database lock tests (needs `SUPABASE_DB_URL`) |
 | `npm run agent -- FAKE-0001` | Run Barry's pipeline on one case and print the summary |
 | `npm run eval:cases` | Score extract + check on the FAKE bundles (offline by default, `--live` to call the model) |
-| `npm run send -- <approval-id>` | `--all` | Release approved messages through the outbox (contacts no one yet) |
+| `npm run send -- <approval-id>` or `-- --all` | Release approved messages through the outbox (contacts no one yet) |
 
 ## The pipeline
 
