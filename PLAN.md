@@ -9,7 +9,26 @@ A case workspace for Lebanese lawyers. Give Barry a case and he reads the file, 
 
 | Lawyer-facing | Grounded in law | General engine |
 |---|---|---|
-| Lawyers and assistants only. Clients receive only what the lawyer approves. | Every legal claim cites an article from a curated library, or Barry says he couldn't find one. | Transaction types are playbooks defined as data. Two are built and proven: inheritance and sale. |
+| Lawyers and assistants only. Clients receive only what the lawyer approves. | Every legal claim cites an article from a curated library, or Barry says he couldn't find one. | Transaction types are playbooks defined as data. Five are configured; inheritance is built first. |
+
+> **Scope update (14 Nov 2026, team decision). This block overrides every mention of "two playbooks", "inheritance and sale" or "property sale" below.**
+>
+> The demo covers **five categories**, each a config file in `config/` (a category config is our "playbook"):
+>
+> | Slug | Arabic | Meaning |
+> |---|---|---|
+> | `general_judicial_poa` | وكالة عامة قضائية | General judicial power of attorney |
+> | `special_poa` | وكالة خاصة | Special power of attorney |
+> | `company_formation` | تأسيس شركة | Company formation |
+> | `inheritance_deed` | حصر إرث | Inheritance deed |
+> | `partition_contract` | عقد مقاسمة | Partition contract |
+>
+> Bonus, only after the five work: `heirs_property_sale` (بيع عقار ورثة, sale of a property by the heirs).
+>
+> - The classifier picks one of these or `unknown`; `unknown` gets a brief and chat only (the "no playbook" path).
+> - **Inheritance is programmed in detail first.** Section 6's Playbook A is its starting point; Playbook B (property sale) is not in scope and is kept only as reference for the bonus category.
+> - **To decide (team + lawyer):** the 20-case mix across the five categories (section 11), the legal library list for them (section 7), and their document lists (section 6).
+> - Current build status: see `README.md`. Coding rules: `CONVENTIONS.md`.
 
 ## Contents
 
@@ -237,6 +256,8 @@ The engine only understands generic concepts. Everything specific to a transacti
 ---
 
 ## 6 · Launch playbooks: inheritance transfer and property sale
+
+> **Scope update:** only Playbook A (inheritance) is in scope, as the first of five categories (see the scope block at the top). Playbook B is kept as reference for the bonus `heirs_property_sale` category.
 
 *Working draft. Validate every row with your practitioner, then encode it in the playbook. Recency limits and conditional documents must be confirmed.*
 
@@ -530,6 +551,8 @@ Legal claims must cite library text, and code verifies each cited span (section 
 A case **passes** if routing is right, the decision matches, the issue set matches exactly (none missed, none invented), the key fields match, **and every issue with a legal basis cites the expected article**, with all citations passing the guard. Reported overall, per playbook, and with citation accuracy as a separate number.
 
 ### The 20-case mix: 11 inheritance + 9 sale
+
+> **Scope update:** this mix predates the five-category decision. TODO(_eval): the team re-splits the 20 cases across the five categories (inheritance first). The inheritance scenarios I1–I11 below still apply.
 
 | # | Inheritance scenario | Expected |
 |---|---|---|
