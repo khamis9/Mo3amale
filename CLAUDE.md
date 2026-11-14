@@ -28,3 +28,4 @@ Commands: `npm run dev` | `npm run typecheck` | `npm run lint` | `npm test` (nee
 - Components: restyled shadcn/ui in /components/ui; product components in /components/mo3amala. Living style guide: /design.
 - dir="auto" on every element that holds user or Barry content (Input does it by default). UI chrome stays English.
 - Fonts: Inter (Latin) + IBM Plex Sans Arabic (Arabic) via next/font; stack order lives in globals.css.
+- Case workspace: /cases and /cases/[id] read through /lib/queries with the browser anon client + the paralegal session (RLS), live via Supabase Realtime. Document previews use short-lived signed URLs from the private bucket only, never public URLs or raw paths. `NEXT_PUBLIC_DEMO_FIXTURES=1` shows one FAKE case when the tables are empty. BriefPane and ChatPane are placeholders for later tasks.
