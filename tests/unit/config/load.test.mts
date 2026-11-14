@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadConfig } from "../../../lib/config/load.ts";
@@ -36,12 +36,19 @@ async function fixture(
   categories: Record<string, unknown>,
   extra: Record<string, unknown> = {},
   library: unknown = { schema_version: 2, sources: [] },
+  templates: Record<string, unknown> = {},
 ): Promise<string> {
   const dir = await mkdtemp(path.join(tmpdir(), "mo3amle-config-"));
   await writeFile(path.join(dir, "pipeline.json"), JSON.stringify(pipeline));
   if (library !== null) await writeFile(path.join(dir, "legal-library.json"), JSON.stringify(library));
   for (const [slug, body] of Object.entries({ ...categories, ...extra })) {
     await writeFile(path.join(dir, `mo3amle.${slug}.json`), JSON.stringify(body));
+  }
+  if (Object.keys(templates).length) {
+    await mkdir(path.join(dir, "templates"));
+    for (const [file, body] of Object.entries(templates)) {
+      await writeFile(path.join(dir, "templates", file), JSON.stringify(body));
+    }
   }
   return dir;
 }
@@ -169,4 +176,44 @@ test("a playbook may link a check to a library article", async () => {
 test("fails when a playbook links a check to an article the library does not have", async () => {
   const alpha = { ...baseCategory("alpha"), legal_basis: { "required_document:death-record": "invented:9" } };
   await expectFail(await fixture(basePipeline(), { alpha, beta: baseCategory("beta") }, {}, fakeLibrary), /invented:9/);
+});
+
+const template = (id: string, o: Record<string, unknown> = {}) => ({
+  id, kind: "client_request", language: "en", subject: "File {{reference}}", body: "Dear {{client_name}},\n{{items}}", ...o,
+});
+const withDrafts = (key: string, drafts: Record<string, string>) => ({ ...baseCategory(key), drafts });
+const loadWith = (alpha: unknown, templates: Record<string, unknown>) =>
+  fixture(basePipeline(), { alpha, beta: baseCategory("beta") }, {}, undefined, templates).then(loadConfig);
+
+test("loads templates and a playbook's draft template link", async () => {
+  const r = await loadWith(withDrafts("alpha", { client_request: "client_request.en" }), {
+    "client_request.en.json": template("client_request.en"),
+  });
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.templates["client_request.en"].language, "en");
+  assert.equal(r.value.categories.alpha.drafts.client_request, "client_request.en");
+  assert.deepEqual(r.value.categories.beta.drafts, {});
+});
+
+test("fails when a playbook names a template that does not exist", async () => {
+  const r = await loadWith(withDrafts("alpha", { client_request: "missing.en" }), {});
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /missing\.en/);
+});
+
+test("fails when a template's file name differs from its id", async () => {
+  const r = await loadWith(baseCategory("alpha"), { "other.json": template("client_request.en") });
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /other\.json/);
+});
+
+test("fails when a template uses an unknown placeholder", async () => {
+  const r = await loadWith(baseCategory("alpha"), { "t.en.json": template("t.en", { body: "Pay {{fee_amount}}" }) });
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /fee_amount/);
+});
+
+test("fails when a template of another kind fills the client_request slot", async () => {
+  const r = await loadWith(withDrafts("alpha", { client_request: "t.en" }), { "t.en.json": template("t.en", { kind: "case_summary" }) });
+  assert.equal(r.ok, false);
 });

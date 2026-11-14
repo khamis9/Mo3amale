@@ -1,9 +1,11 @@
-// Loads /config once per run: pipeline.json, legal-library.json, then exactly the category files it
-// lists. Anything else in the folder (e.g. mo3amle.example.json) is ignored.
+// Loads /config once per run: pipeline.json, legal-library.json, templates/*.json,
+// then exactly the category files pipeline.json lists. Anything else in the folder
+// (e.g. mo3amle.example.json) is ignored.
 
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
+import { placeholdersIn, TEMPLATE_PLACEHOLDERS, TemplateSchema, type Template } from "../drafts/template.ts";
 import { articleIds, LegalLibrarySchema } from "../law/library.ts";
 import { fail, ok, type Result } from "../result.ts";
 import {
@@ -30,6 +32,9 @@ export async function loadConfig(configDir: string): Promise<Result<LoadedConfig
   if (!library.ok) return library;
   const known = articleIds(library.value);
 
+  const templates = await loadTemplates(configDir);
+  if (!templates.ok) return templates;
+
   const categories: Record<string, Mo3amleConfig> = {};
   for (const slug of pipeline.value.categories) {
     const file = `mo3amle.${slug}.json`;
@@ -42,10 +47,37 @@ export async function loadConfig(configDir: string): Promise<Result<LoadedConfig
     for (const [check, article] of Object.entries(category.value.legal_basis)) {
       if (!known.has(article)) return fail(`${file}: legal_basis "${check}" names "${article}", which is not in legal-library.json`);
     }
+    for (const [kind, id] of Object.entries(category.value.drafts)) {
+      const template = templates.value[id];
+      if (!template) return fail(`${file}: drafts.${kind} names template "${id}", which is not in templates/`);
+      if (template.kind !== kind) return fail(`${file}: drafts.${kind} names "${id}", a ${template.kind} template`);
+    }
     categories[slug] = category.value;
   }
 
-  return ok({ pipeline: pipeline.value, categories, library: library.value });
+  return ok({ pipeline: pipeline.value, categories, library: library.value, templates: templates.value });
+}
+
+/** templates/<id>.json, each named after its id and using only known placeholders. No folder = none. */
+async function loadTemplates(configDir: string): Promise<Result<Record<string, Template>>> {
+  let files: string[];
+  try {
+    files = (await readdir(path.join(configDir, "templates"))).filter((f) => f.endsWith(".json"));
+  } catch {
+    return ok({});
+  }
+  const templates: Record<string, Template> = {};
+  for (const file of files) {
+    const t = await readValidated(configDir, path.join("templates", file), TemplateSchema);
+    if (!t.ok) return t;
+    if (`${t.value.id}.json` !== file) return fail(`templates/${file}: id "${t.value.id}" must match the file name`);
+    const unknown = placeholdersIn(`${t.value.subject}\n${t.value.body}`).filter(
+      (p) => !(TEMPLATE_PLACEHOLDERS as readonly string[]).includes(p),
+    );
+    if (unknown.length) return fail(`templates/${file}: unknown placeholder(s): ${unknown.join(", ")}`);
+    templates[t.value.id] = t.value;
+  }
+  return ok(templates);
 }
 
 async function readValidated<T>(dir: string, file: string, schema: z.ZodType<T>): Promise<Result<T>> {

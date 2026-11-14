@@ -1,6 +1,6 @@
 {
   "key": "inheritance_deed",
-  "version": 2,
+  "version": 3,
   "status": "stub",
   "display_name": {
     "en": "Inheritance deed",
@@ -32,10 +32,47 @@
   "output_form": {
     "form_name": null,
     "fields": [
-      { "key": "deceased_name", "label": "Deceased person's name", "sources": ["death-record", "family-record"], "required": true, "format": "text" },
-      { "key": "death_date", "label": "Date of death as YYYY-MM-DD", "sources": ["death-record"], "required": true, "format": "date" },
-      { "key": "registry_id", "label": "Civil registry identifier, including FAKE prefix", "sources": ["death-record", "family-record"], "required": true, "format": "text" },
-      { "key": "applicant_name", "label": "Applicant's stated name", "sources": ["family-record"], "required": true, "format": "text" }
+      {
+        "key": "deceased_name",
+        "label": "Deceased person's name",
+        "sources": [
+          "death-record",
+          "family-record"
+        ],
+        "required": true,
+        "format": "text"
+      },
+      {
+        "key": "death_date",
+        "label": "Date of death as YYYY-MM-DD",
+        "sources": [
+          "death-record"
+        ],
+        "required": true,
+        "format": "date"
+      },
+      {
+        "key": "registry_id",
+        "label": "Civil registry identifier, including FAKE prefix",
+        "sources": [
+          "death-record",
+          "family-record"
+        ],
+        "required": true,
+        "format": "text"
+      },
+      {
+        "key": "applicant_name",
+        "label": "Applicant's stated name",
+        "sources": [
+          "family-record"
+        ],
+        "required": true,
+        "format": "text"
+      }
     ]
+  },
+  "drafts": {
+    "client_request": "client_request.en"
   }
 }

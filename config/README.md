@@ -7,6 +7,9 @@ Data that drives the pipeline. No category is ever named in code.
 - `mo3amle.<slug>.json`: one file per category. A category config is our "playbook"
   (PLAN.md). `status: "stub"` means the details are not programmed yet.
 - `mo3amle.example.json`: template only; never loaded.
+- `templates/<id>.json`: client message templates (`kind`, `language`, `subject`, `body`). Placeholders:
+  `{{client_name}}`, `{{reference}}`, `{{items}}` only. A playbook names its templates under `drafts`.
+  TODO(_lawyer): confirm the wording and add the Arabic version (`client_request.ar`).
 
 Add a category: add its slug to `pipeline.json` and create `mo3amle.<slug>.json`. No code change.
 

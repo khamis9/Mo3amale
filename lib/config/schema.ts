@@ -2,6 +2,7 @@
 // never in code: adding a category = adding a slug + a mo3amle.<slug>.json.
 
 import { z } from "zod";
+import type { Template } from "../drafts/template.ts";
 import type { LegalLibrary } from "../law/library.ts";
 
 export const LLM_TASKS = ["read", "classify", "extract"] as const;
@@ -104,6 +105,8 @@ export const Mo3amleConfigSchema = z
     // Check key (e.g. "required_document:death-record") -> legal library article id.
     // The brief shows a rule for an issue only through this link. Never filled from memory.
     legal_basis: z.record(z.string().min(1), z.string().min(1)).default({}),
+    // Which template (config/templates/<id>.json) each draft kind uses. No entry = not drafted.
+    drafts: z.object({ client_request: z.string().min(1).optional() }).strict().default({}),
   })
   .strict();
 
@@ -114,4 +117,5 @@ export interface LoadedConfig {
   pipeline: PipelineConfig;
   categories: Record<string, Mo3amleConfig>;
   library: LegalLibrary;
+  templates: Record<string, Template>;
 }

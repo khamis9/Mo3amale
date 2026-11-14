@@ -1,0 +1,7 @@
+{
+  "id": "client_request.en",
+  "kind": "client_request",
+  "language": "en",
+  "subject": "Documents needed for your file {{reference}}",
+  "body": "Dear {{client_name}},\n\nThank you for entrusting us with your file ({{reference}}). To continue, we need the following from you:\n\n{{items}}\n\nYou can reply to this message with the documents or bring them to the office. If anything is unclear, please contact us.\n\nKind regards,\nThe office"
+}
