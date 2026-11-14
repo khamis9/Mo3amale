@@ -18,7 +18,7 @@ type AsLink = BaseProps & { href: string } & Omit<ComponentProps<typeof Link>, "
 type AsButton = BaseProps & { href?: undefined } & Omit<ComponentProps<"button">, "className" | "children">
 
 const chip =
-  "inline-flex h-8 max-w-full items-center gap-1.5 rounded-md border border-line bg-paper ps-2 pe-2.5 text-sm text-ink transition-colors hover:border-line-strong hover:bg-paper-deep"
+  "inline-flex h-8 max-w-full items-center gap-1.5 rounded-md border border-ink/15 bg-surface ps-2 pe-2.5 text-sm text-ink transition-colors hover:border-ink/45 hover:bg-paper"
 
 function ChipContent({ kind, source, locator }: Omit<BaseProps, "className">) {
   const Icon = kind === "document" ? FileText : Scale
@@ -29,12 +29,12 @@ function ChipContent({ kind, source, locator }: Omit<BaseProps, "className">) {
       <span dir="auto" className="min-w-0 truncate">
         {kind === "article" ? (
           <>
-            <span className="font-medium">{locator}</span>
+            <span className="font-semibold">{locator}</span>
             <span className="text-ink-muted"> · {source}</span>
           </>
         ) : (
           <>
-            <span>{source}</span>
+            <span className="font-medium">{source}</span>
             <span className="text-ink-muted"> · {locator}</span>
           </>
         )}

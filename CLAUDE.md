@@ -22,7 +22,8 @@ Commands: `npm run dev` | `npm run typecheck` | `npm run lint` | `npm test` (nee
 ## UI (Hussein)
 - Style: "Calm legal minimal". LIGHT MODE ONLY: never add dark variants (`dark:` is disabled in app/globals.css).
 - Tokens (app/globals.css, used as Tailwind utilities): paper, paper-deep, surface, ink, ink-muted, line, line-strong, crimson, crimson-hover; semantic danger/warn/ok/lawyer/barry, each with a `-tint`; barry-fill (avatar only); shadow-float (floating layers only).
-- Crimson = primary actions + BLOCKED only. Barry colours = Barry only. All text pairs meet WCAG AA; focus uses the global :focus-visible outline.
+- Crimson = primary actions, BLOCKED and the logo mark only. Ink is also a surface (top bar, secondary button). Barry colours = Barry only. All text pairs meet WCAG AA; focus uses the global :focus-visible outline (paper-coloured inside `.on-ink`).
+- No small label above a title: status and case references go under it. IssueCard and PageHeader take their direction from the title.
 - Components: restyled shadcn/ui in /components/ui; product components in /components/mo3amala. Living style guide: /design.
 - dir="auto" on every element that holds user or Barry content (Input does it by default). UI chrome stays English.
 - Fonts: Inter (Latin) + IBM Plex Sans Arabic (Arabic) via next/font; stack order lives in globals.css.

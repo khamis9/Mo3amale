@@ -2,30 +2,41 @@ import type { ReactNode } from "react"
 import { cn } from "cn"
 
 export interface EmptyStateProps {
-  /** Icon or illustration (e.g. <BarryAvatar size="lg" />). */
+  /** Icon or illustration (e.g. <BarryAvatar size="xl" />). */
   icon?: ReactNode
+  /** "barry" puts the icon on Barry's warm tint; use it only when Barry is the icon. */
+  tone?: "neutral" | "barry"
   title: string
   description?: ReactNode
   action?: ReactNode
   className?: string
 }
 
-export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({ icon, tone = "neutral", title, description, action, className }: EmptyStateProps) {
   return (
     <section
       className={cn(
-        "flex flex-col items-center rounded-lg border border-dashed border-line-strong/40 bg-surface px-6 py-14 text-center",
+        "flex flex-col items-center rounded-lg border border-line bg-surface px-6 py-16 text-center",
         className
       )}
     >
-      {icon && <div className="mb-4 text-ink-muted">{icon}</div>}
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
+      {icon && (
+        <div
+          className={cn(
+            "mb-6 flex size-28 items-center justify-center rounded-full",
+            tone === "barry" ? "bg-barry-tint" : "bg-paper-deep text-ink-muted"
+          )}
+        >
+          {icon}
+        </div>
+      )}
+      <h2 className="text-xl font-semibold tracking-[-0.01em] text-ink">{title}</h2>
       {description && (
-        <p dir="auto" className="mt-1.5 max-w-md text-sm text-ink-muted">
+        <p dir="auto" className="mt-2 max-w-md text-[15px] text-ink-muted">
           {description}
         </p>
       )}
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-6">{action}</div>}
     </section>
   )
 }

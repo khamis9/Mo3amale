@@ -5,23 +5,24 @@ import { Slot } from "radix-ui"
 
 // Focus styling comes from the global :focus-visible outline (globals.css).
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent text-sm font-medium whitespace-nowrap transition-colors select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
+        // Hierarchy: crimson (the one primary) > ink > outline > ghost.
         default: "bg-crimson text-white hover:bg-crimson-hover",
+        secondary: "bg-ink text-paper hover:bg-ink/85 aria-expanded:bg-ink/85",
         outline:
-          "border-line-strong/50 bg-surface text-ink hover:border-line-strong hover:bg-paper-deep aria-expanded:bg-paper-deep",
-        secondary: "bg-paper-deep text-ink hover:bg-line aria-expanded:bg-line",
-        ghost: "text-ink hover:bg-paper-deep aria-expanded:bg-paper-deep",
+          "border-ink/20 bg-surface text-ink hover:border-ink/45 hover:bg-paper aria-expanded:border-ink/45",
+        ghost: "text-ink hover:bg-ink/[0.06] aria-expanded:bg-ink/[0.06]",
         destructive: "bg-danger-tint text-danger hover:bg-danger hover:text-white",
-        link: "h-auto! px-0! text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink",
+        link: "h-auto! px-0! font-medium text-ink underline decoration-ink/30 hover:decoration-ink",
       },
       size: {
-        default: "h-9 px-4",
+        default: "h-10 px-4",
         sm: "h-8 gap-1.5 px-3",
-        lg: "h-10 px-5",
-        icon: "size-9",
+        lg: "h-11 px-5 text-[15px]",
+        icon: "size-10",
         "icon-sm": "size-8",
       },
     },

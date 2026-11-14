@@ -9,7 +9,7 @@ const STATUS: Record<CaseReadiness, { label: string; icon: LucideIcon; className
   // Crimson is reserved for primary actions and BLOCKED.
   BLOCKED: { label: "Blocked", icon: OctagonX, className: "bg-crimson text-white" },
   NO_PLAYBOOK: { label: "No playbook", icon: BookX, className: "bg-warn-tint text-warn" },
-  IN_PROGRESS: { label: "In progress", icon: CircleDashed, className: "bg-paper-deep text-ink-muted" },
+  IN_PROGRESS: { label: "In progress", icon: CircleDashed, className: "bg-ink/[0.07] text-ink" },
 }
 
 export function StatusPill({ status, className }: { status: CaseReadiness; className?: string }) {
@@ -18,7 +18,7 @@ export function StatusPill({ status, className }: { status: CaseReadiness; class
     <span
       data-status={status}
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full ps-2 pe-2.5 text-[13px] leading-none font-medium whitespace-nowrap",
+        "inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full ps-2 pe-3 text-[13px] leading-none font-semibold whitespace-nowrap",
         tone,
         className
       )}

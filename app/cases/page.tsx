@@ -12,7 +12,8 @@ export default function CasesPage() {
       <PageHeader title="Cases" description="Client files in your queue. Barry reads them before you open them." />
       <EmptyState
         className="mt-8"
-        icon={<BarryAvatar size="lg" />}
+        tone="barry"
+        icon={<BarryAvatar size="xl" />}
         title="No cases yet"
         description="When a client file is added to the morning queue, it appears here with Barry's findings."
       />

@@ -37,30 +37,30 @@ const SECTIONS = [
 
 const NEUTRALS = [
   ["paper", "#FAF8F4", "Page background"],
-  ["paper-deep", "#F3F0EA", "Subtle fills"],
+  ["paper-deep", "#F1EDE4", "Recessed fills"],
   ["surface", "#FFFFFF", "Cards, inputs, sheets"],
-  ["ink", "#17171C", "Text · 16.8:1"],
-  ["ink-muted", "#62626D", "Secondary text · 5.7:1"],
-  ["line", "#E6E2DA", "Hairline borders"],
+  ["ink", "#17171C", "Text · 16.8:1, top bar"],
+  ["ink-muted", "#57575F", "Secondary text · 6.8:1"],
+  ["line", "#E2DCD0", "Hairline borders"],
   ["line-strong", "#8F8A80", "Input borders · 3.4:1"],
   ["crimson", "#D4204A", "Primary action, BLOCKED"],
 ] as const
 
 const SEMANTIC = [
-  ["danger", "Blocked / failed check", "#A3173A", "#FBEAEE"],
-  ["warn", "Warning", "#8A5300", "#FDF3E1"],
-  ["ok", "Passed / resolved", "#19663F", "#E8F4EC"],
-  ["lawyer", "Lawyer actions", "#2F5DA8", "#EAF0FA"],
-  ["barry", "Barry only", "#85550F", "#FBF1E2"],
+  ["danger", "Blocked / failed check", "#A3173A", "#FCE1E7"],
+  ["warn", "Warning", "#7A4A00", "#FCEBC5"],
+  ["ok", "Passed / resolved", "#17603A", "#DDF1E4"],
+  ["lawyer", "Lawyer actions", "#2A5399", "#E0EAFA"],
+  ["barry", "Barry only", "#7A4E0C", "#F9E7C6"],
 ] as const
 
 function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 border-t border-line pt-8">
-      <h2 id={`${id}-title`} className="text-lg font-semibold text-ink">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20">
+      <h2 id={`${id}-title`} className="text-xl font-semibold tracking-[-0.01em] text-ink">
         {title}
       </h2>
-      {description && <p className="mt-1 max-w-2xl text-sm text-ink-muted">{description}</p>}
+      {description && <p className="mt-1 max-w-[65ch] text-[15px] text-ink-muted">{description}</p>}
       <div className="mt-5">{children}</div>
     </section>
   )
@@ -79,16 +79,15 @@ export default function DesignPage() {
   return (
     <AppShell breadcrumbs={[{ label: "Cases", href: "/cases" }, { label: "Design system" }]}>
       <PageHeader
-        eyebrow="Calm legal minimal · light mode only"
         title="Design system"
-        description="Every Mo3amala component and variant, in English and Arabic. Names, documents and law citations on this page are fictional samples."
+        description="Calm legal minimal, light mode only. Every Mo3amala component and variant, in English and Arabic. Names, documents and law citations on this page are fictional samples."
       />
 
       <nav aria-label="Sections" className="mt-6">
         <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           {SECTIONS.map(([id, label]) => (
             <li key={id}>
-              <a href={`#${id}`} className="rounded-sm text-ink-muted underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink">
+              <a href={`#${id}`} className="rounded-sm font-medium text-ink-muted underline decoration-ink/20 transition-colors hover:text-ink hover:decoration-ink">
                 {label}
               </a>
             </li>
@@ -96,7 +95,7 @@ export default function DesignPage() {
         </ul>
       </nav>
 
-      <div className="mt-10 flex flex-col gap-12 pb-16">
+      <div className="mt-12 flex flex-col gap-16 pb-20">
         <Section id="tokens" title="Colour tokens" description="Tailwind utilities use the token name: bg-paper, text-ink, border-line, bg-danger-tint, text-danger, and so on. Ratios are WCAG contrast against the background the colour is used on.">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {NEUTRALS.map(([name, hex, use]) => (
@@ -126,9 +125,9 @@ export default function DesignPage() {
 
         <Section id="type" title="Typography" description="Inter for Latin, IBM Plex Sans Arabic for Arabic. Body text is 15px; nothing below 13px.">
           <Panel className="flex flex-col gap-4">
-            <p className="text-2xl font-semibold tracking-tight">Page title 24 · Georges El Khoury</p>
-            <p dir="auto" className="text-2xl font-semibold">عنوان الصفحة ٢٤ · جورج الخوري</p>
-            <p className="text-lg font-semibold">Section title 18 · Property sale file</p>
+            <p className="text-[32px] leading-[1.15] font-bold tracking-[-0.02em]">Page title 32 · Georges El Khoury</p>
+            <p dir="auto" className="text-[32px] leading-[1.3] font-bold">عنوان الصفحة ٣٢ · جورج الخوري</p>
+            <p className="text-xl font-semibold tracking-[-0.01em]">Section title 20 · Property sale file</p>
             <p className="text-[15px]">Body 15 · Barry read six documents and found one blocking problem.</p>
             <p dir="auto" className="text-[15px]">نص ١٥ · قرأ باري ستة مستندات ووجد مشكلة واحدة تمنع المتابعة.</p>
             <p className="text-sm text-ink-muted">Secondary 14 · Last updated 9:41</p>
@@ -136,12 +135,12 @@ export default function DesignPage() {
           </Panel>
         </Section>
 
-        <Section id="buttons" title="Buttons" description="Crimson is the single primary action per view. Focus shows a 2px blue outline.">
+        <Section id="buttons" title="Buttons" description="One crimson primary per view, then ink, outline and ghost. Focus shows a 2px blue outline.">
           <Panel className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-3">
               <Button>Approve draft</Button>
-              <Button variant="outline">Request changes</Button>
               <Button variant="secondary">Save note</Button>
+              <Button variant="outline">Request changes</Button>
               <Button variant="ghost">Cancel</Button>
               <Button variant="destructive">Remove document</Button>
               <Button variant="link">View audit trail</Button>
@@ -207,7 +206,7 @@ export default function DesignPage() {
           </Panel>
         </Section>
 
-        <Section id="issues" title="Issue cards" description="What Barry flagged, with chips citing the evidence. Variants: blocking, warning, resolved.">
+        <Section id="issues" title="Issue cards" description="What Barry flagged, with chips citing the evidence. Blocking stops the case and takes the tint; warning sits on white; resolved recedes into the paper.">
           <div className="grid gap-4 lg:grid-cols-2">
             <IssueCard
               variant="blocking"
@@ -348,14 +347,13 @@ export default function DesignPage() {
           </div>
         </Section>
 
-        <Section id="headers" title="Page header" description="Title, optional eyebrow, description and actions. The title is dir=auto.">
+        <Section id="headers" title="Page header" description="Title, description and actions. Title and description are dir=auto; a case reference goes in the description line.">
           <div className="flex flex-col gap-4">
             <Panel>
               <PageHeader
                 className="border-b-0 pb-0"
-                eyebrow="SALE-2026-014"
                 title="Georges El Khoury"
-                description="Apartment sale in Achrafieh. Barry finished reading 6 documents."
+                description="SALE-2026-014 · Apartment sale in Achrafieh. Barry finished reading 6 documents."
                 actions={
                   <>
                     <StatusPill status="BLOCKED" />
@@ -367,7 +365,6 @@ export default function DesignPage() {
             <Panel>
               <PageHeader
                 className="border-b-0 pb-0"
-                eyebrow="SALE-2026-014"
                 title="جورج الخوري"
                 description="بيع شقة في الأشرفية. أنهى باري قراءة ٦ مستندات."
                 actions={<StatusPill status="IN_PROGRESS" />}
@@ -379,12 +376,13 @@ export default function DesignPage() {
         <Section id="empty" title="Empty state">
           <div className="grid gap-4 md:grid-cols-2">
             <EmptyState
-              icon={<BarryAvatar size="lg" />}
+              tone="barry"
+              icon={<BarryAvatar size="xl" />}
               title="No cases yet"
               description="When a client file is added to the morning queue, it appears here."
             />
             <EmptyState
-              icon={<FileUp aria-hidden className="size-8" />}
+              icon={<FileUp aria-hidden className="size-10" strokeWidth={1.5} />}
               title="No documents"
               description="لم يتم تحميل أي مستند لهذا الملف بعد."
               action={<Button variant="outline"><FileUp aria-hidden />Upload files</Button>}

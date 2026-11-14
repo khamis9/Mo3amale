@@ -13,23 +13,24 @@
 :root {
   /* Neutrals */
   --paper: #faf8f4;        /* page background */
-  --paper-deep: #f3f0ea;   /* subtle fills: tabs list, secondary button */
+  --paper-deep: #f1ede4;   /* subtle fills: tabs list, recessed areas */
   --surface: #ffffff;      /* cards, inputs, floating layers */
-  --ink: #17171c;          /* body text: 16.8:1 on paper */
-  --ink-muted: #62626d;    /* secondary text: >= 5.0:1 on paper, paper-deep, surface */
-  --line: #e6e2da;         /* hairline borders (decorative) */
+  --ink: #17171c;          /* body text: 16.8:1 on paper. Also a surface: top bar, secondary button */
+  --ink-muted: #57575f;    /* secondary text: >= 6.1:1 on paper, paper-deep, surface */
+  --line: #e2dcd0;         /* hairline borders (decorative) */
   --line-strong: #8f8a80;  /* control boundaries (inputs): 3.4:1 on surface */
 
-  /* Accent: primary actions + BLOCKED status */
+  /* Accent: primary actions + BLOCKED status (and the logo mark) */
   --crimson: #d4204a;      /* white text on it: 5.1:1 */
   --crimson-hover: #b81a3f;
+  --selection: #f7cdd6;    /* text selection: ink on it 12.5:1 */
 
-  /* Semantic: soft tint + strong text, each >= 4.5:1 text on its tint */
-  --danger: #a3173a;   --danger-tint: #fbeaee;   /* blocked / failed check */
-  --warn: #8a5300;     --warn-tint: #fdf3e1;     /* warning */
-  --ok: #19663f;       --ok-tint: #e8f4ec;       /* passed / resolved */
-  --lawyer: #2f5da8;   --lawyer-tint: #eaf0fa;   /* lawyer actions */
-  --barry: #85550f;    --barry-tint: #fbf1e2;    /* Barry only: text */
+  /* Semantic: tint + strong text, each >= 5.9:1 text on its tint, >= 7:1 on surface */
+  --danger: #a3173a;   --danger-tint: #fce1e7;   /* blocked / failed check */
+  --warn: #7a4a00;     --warn-tint: #fcebc5;     /* warning */
+  --ok: #17603a;       --ok-tint: #ddf1e4;       /* passed / resolved */
+  --lawyer: #2a5399;   --lawyer-tint: #e0eafa;   /* lawyer actions */
+  --barry: #7a4e0c;    --barry-tint: #f9e7c6;    /* Barry only: text */
   --barry-fill: #b7791f;                         /* Barry only: avatar body (graphic) */
   --barry-face: #f6e3c1;
   --barry-eye: #fffdf8;
@@ -52,7 +53,7 @@
   --destructive: var(--danger);
   --border: var(--line);
   --input: var(--line-strong);
-  --ring: var(--lawyer);   /* focus ring: 6.1:1 on paper */
+  --ring: #2f5da8;         /* focus ring: 6.1:1 on paper (on ink surfaces the ring is paper) */
   --radius: 0.5rem;        /* 8px */
 }
 
@@ -139,15 +140,38 @@
     color-scheme: light;
     @apply font-sans;
   }
+  html {
+    scrollbar-color: #c9c2b4 var(--paper);
+  }
   body {
     @apply bg-background text-foreground antialiased;
     font-size: 15px;
     line-height: 1.6;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  a {
+    text-underline-offset: 0.22em;
+  }
+  ::selection {
+    background: var(--selection);
+    color: var(--ink);
+  }
+  input,
+  textarea {
+    caret-color: var(--crimson);
+  }
   /* Visible keyboard focus everywhere. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+  /* On ink surfaces (top bar) the blue ring would be 2.6:1, so it turns paper. */
+  .on-ink :focus-visible {
+    outline-color: var(--paper);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {

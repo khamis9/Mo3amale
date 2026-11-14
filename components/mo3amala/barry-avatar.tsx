@@ -1,6 +1,6 @@
 import { cn } from "cn"
 
-const SIZES = { sm: 20, md: 32, lg: 48, xl: 72 } as const
+const SIZES = { sm: 20, md: 32, lg: 48, xl: 72, hero: 128 } as const
 
 export interface BarryAvatarProps {
   size?: keyof typeof SIZES
@@ -36,6 +36,9 @@ export function BarryAvatar({ size = "md", state = "idle", decorative = false, c
       <path
         d="M7.2 9.4 8.6 3.2l4.6 4.2c1.8-.6 3.8-.6 5.6 0l4.6-4.2 1.4 6.2c2.2 2.6 3.2 5.8 3 9.4-.4 6.4-5.4 10.2-11.8 10.2S4.6 25.2 4.2 18.8c-.2-3.6.8-6.8 3-9.4Z"
         fill="var(--barry-fill)"
+        stroke="var(--barry)"
+        strokeWidth=".7"
+        strokeLinejoin="round"
       />
       {/* face disc */}
       <path

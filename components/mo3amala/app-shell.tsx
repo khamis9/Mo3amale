@@ -12,25 +12,45 @@ export interface Crumb {
 export interface AppShellProps {
   breadcrumbs?: Crumb[]
   children: ReactNode
-  /** Constrain content width (default) or let a page go full width. */
+  /** Constrain content width (default) or let a page go wider. */
   width?: "default" | "wide"
 }
 
-/** Top bar (logo, breadcrumbs, user menu) + content. No sidebar. */
+/**
+ * Logo: crimson tile with the letter meem (first letter of "mo3amala" in Arabic)
+ * beside the Latin wordmark. `tone` picks the wordmark colour for the surface.
+ */
+export function Logo({ tone = "ink", className }: { tone?: "ink" | "paper"; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <span
+        aria-hidden
+        className="flex size-7 items-center justify-center rounded-md bg-crimson pb-1 text-[17px] leading-none font-bold text-white"
+      >
+        م
+      </span>
+      <span className={cn("text-[17px] font-bold tracking-[-0.01em]", tone === "paper" ? "text-paper" : "text-ink")}>
+        Mo3amala
+      </span>
+    </span>
+  )
+}
+
+/** Ink top bar (logo, breadcrumbs, user menu) + content. No sidebar. */
 export function AppShell({ breadcrumbs = [], children, width = "default" }: AppShellProps) {
   const container = cn("mx-auto w-full px-6", width === "default" ? "max-w-[1200px]" : "max-w-[1440px]")
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <a
         href="#main"
-        className="sr-only z-50 rounded-lg bg-surface px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:start-3"
+        className="sr-only z-50 rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-ink focus:not-sr-only focus:fixed focus:top-3 focus:start-3"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-line bg-paper">
+      <header className="on-ink sticky top-0 z-40 bg-ink text-paper">
         <div className={cn(container, "flex h-14 items-center gap-5")}>
-          <Link href="/cases" className="shrink-0 rounded-md text-[17px] font-semibold tracking-tight text-ink">
-            Mo3amala
+          <Link href="/cases" className="shrink-0 rounded-md">
+            <Logo tone="paper" />
           </Link>
           {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
           <div className="ms-auto shrink-0">
@@ -38,7 +58,7 @@ export function AppShell({ breadcrumbs = [], children, width = "default" }: AppS
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className={cn(container, "flex-1 py-8 focus:outline-none")}>
+      <main id="main" tabIndex={-1} className={cn(container, "flex-1 py-10 focus:outline-none")}>
         {children}
       </main>
     </div>
@@ -48,19 +68,19 @@ export function AppShell({ breadcrumbs = [], children, width = "default" }: AppS
 function Breadcrumbs({ items }: { items: Crumb[] }) {
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
-      <ol className="flex min-w-0 items-center gap-1.5 text-sm text-ink-muted">
-        <li aria-hidden className="h-4 w-px shrink-0 bg-line" />
+      <ol className="flex min-w-0 items-center gap-1.5 text-sm text-paper/70">
+        <li aria-hidden className="me-1.5 h-4 w-px shrink-0 bg-paper/25" />
         {items.map((item, i) => {
           const last = i === items.length - 1
           return (
             <li key={`${item.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
-              {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 rtl:rotate-180" />}
+              {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-paper/45 rtl:rotate-180" />}
               {item.href && !last ? (
-                <Link href={item.href} dir="auto" className="truncate rounded-sm hover:text-ink">
+                <Link href={item.href} dir="auto" className="truncate rounded-sm transition-colors hover:text-paper">
                   {item.label}
                 </Link>
               ) : (
-                <span dir="auto" aria-current={last ? "page" : undefined} className={cn("truncate", last && "font-medium text-ink")}>
+                <span dir="auto" aria-current={last ? "page" : undefined} className={cn("truncate", last && "font-semibold text-paper")}>
                   {item.label}
                 </span>
               )}

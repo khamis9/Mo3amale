@@ -54,12 +54,12 @@ export function UserMenu() {
   }
 
   if (session.state === "loading") {
-    return <div aria-hidden className="size-9 rounded-full bg-paper-deep" />
+    return <div aria-hidden className="size-9 rounded-full bg-paper/10" />
   }
 
   if (session.state === "signed-out") {
     return (
-      <Button asChild variant="outline" size="sm">
+      <Button asChild variant="outline" size="sm" className="border-paper/30 bg-transparent text-paper hover:border-paper/60 hover:bg-paper/10">
         <Link href="/login">Sign in</Link>
       </Button>
     )
@@ -68,14 +68,14 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-9 gap-2 rounded-full ps-1 pe-3" aria-label={`Account menu for ${session.email}`}>
+        <Button variant="ghost" className="h-9 gap-2 rounded-full ps-1 pe-3 text-paper hover:bg-paper/10 aria-expanded:bg-paper/10" aria-label={`Account menu for ${session.email}`}>
           <span
             aria-hidden
             className="flex size-7 items-center justify-center rounded-full bg-lawyer-tint text-[13px] font-semibold text-lawyer"
           >
             {initials(session.email)}
           </span>
-          <span className="hidden max-w-44 truncate text-sm md:inline">{session.email}</span>
+          <span className="hidden max-w-44 truncate text-sm font-medium md:inline">{session.email}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
