@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { AskSummary } from "@/lib/agent/loop"
 import type { PaperReview } from "@/lib/drafts/paper.ts"
 import { BarryAnswer } from "./barry-answer"
+import { MemoCard, RedlineCard } from "./barry-drafts"
 import { BarrySteps } from "./barry-steps"
 import { LegalPaper } from "./legal-paper"
 
@@ -34,6 +35,8 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
   const [review, setReview] = useState<PaperReview>({})
   const paper = summary.artifacts.find((a) => a.kind === "paper")
   const message = summary.artifacts.find((a) => a.kind === "client_message")
+  const memo = summary.artifacts.find((a) => a.kind === "memo")
+  const redline = summary.artifacts.find((a) => a.kind === "redline")
   const onReview = (key: string, value: true | string | null) =>
     setReview((prev) => {
       const next = { ...prev }
@@ -47,7 +50,7 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
       <TabsList variant="line">
         <TabsTrigger value="answer">Answer</TabsTrigger>
         <TabsTrigger value="work">How I worked · {summary.steps.length}</TabsTrigger>
-        <TabsTrigger value="draft" disabled={!paper && !message}>Drafts</TabsTrigger>
+        <TabsTrigger value="draft" disabled={!paper && !message && !memo && !redline}>Drafts</TabsTrigger>
       </TabsList>
       <TabsContent value="answer" className="pt-3">
         <BarryAnswer summary={summary} onOpenDraft={() => setTab("draft")} />
@@ -59,6 +62,8 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
         </p>
       </TabsContent>
       <TabsContent value="draft" className="flex flex-col gap-8 pt-3">
+        {memo?.kind === "memo" && <MemoCard memo={memo} />}
+        {redline?.kind === "redline" && <RedlineCard redline={redline} />}
         {message?.kind === "client_message" && <ClientMessageCard m={message} />}
         {paper?.kind === "paper" && <LegalPaper paper={paper.paper} review={review} onReview={onReview} />}
       </TabsContent>

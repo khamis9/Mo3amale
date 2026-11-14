@@ -76,6 +76,9 @@ export function LegalPaper({ paper, review, onReview }: LegalPaperProps) {
       {paper.origin === "generated" && (
         <UnverifiedNote>Generated placeholder template, not one of the office&apos;s forms. Check the wording line by line.</UnverifiedNote>
       )}
+      {paper.origin === "drafted" && (
+        <UnverifiedNote>Drafted by Barry from scratch, with no office template. Check the wording line by line; the facts in it come only from the documents.</UnverifiedNote>
+      )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Sheet paper={paper} review={review} />
 
