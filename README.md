@@ -50,7 +50,7 @@ category-specific is data in `config/`.
 
 ```
 read ──► classify ──► extract ──► check ──► investigate ──► brief ──► draft
-real      real         real        real      stub            real      real
+real      real         real        real      real            real      real
 ```
 
 - **read**: one model call per document: kind, language, issue date, summary.
@@ -61,6 +61,8 @@ real      real         real        real      stub            real      real
 - **check**: generic checks from `lib/checks` (required documents, required fields, documents agree,
   real dates). No model call. Only an `active` playbook's checks can move a case; a `stub`
   playbook's checks are shown but never decisive. Passing means consistent, never verified.
+- **investigate**: resolves a failed check when a playbook rule allows it (today: a spelling variant of a
+  field whose `variant_anchors` all agree), and routes the rest to the client or the lawyer. No model call.
 - **brief**: built by code from the checks (no model call): facts citing the document pages that
   showed them, one issue per failed check, and a rule only when the playbook's `legal_basis` links
   the check to a reviewed article in `config/legal-library.json` (empty until the lawyer supplies texts).
@@ -91,6 +93,6 @@ Edit `llm.tasks` (and `llm.pricing`) in `config/pipeline.json`. A new provider i
 - All cases, documents and people are synthetic and labeled FAKE.
 - Five categories exist as stubs. Only `inheritance_deed` lists documents and fields, and those are
   FAKE prototype data, not confirmed legal requirements.
-- Investigation is still a stub. Approved messages are released to the outbox only (no email or
+- Approved messages are released to the outbox only (no email or
   WhatsApp channel yet). The legal library is empty,
   so briefs carry no rules yet.

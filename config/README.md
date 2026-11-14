@@ -10,6 +10,9 @@ Data that drives the pipeline. No category is ever named in code.
 - `templates/<id>.json`: client message templates (`kind`, `language`, `subject`, `body`). Placeholders:
   `{{client_name}}`, `{{reference}}`, `{{items}}` only. A playbook names its templates under `drafts`.
   TODO(_lawyer): confirm the wording and add the Arabic version (`client_request.ar`).
+- A field's `variant_anchors` lets investigate accept two spellings of it as one person when those
+  anchor fields are all found and agree. `inheritance_deed` anchors `deceased_name` on `registry_id` only.
+  TODO(_lawyer): PLAN.md asks for register number, locality and mother's name; add those fields and anchors.
 
 Add a category: add its slug to `pipeline.json` and create `mo3amle.<slug>.json`. No code change.
 

@@ -1,6 +1,6 @@
 {
   "key": "inheritance_deed",
-  "version": 3,
+  "version": 4,
   "status": "stub",
   "display_name": {
     "en": "Inheritance deed",
@@ -40,7 +40,10 @@
           "family-record"
         ],
         "required": true,
-        "format": "text"
+        "format": "text",
+        "variant_anchors": [
+          "registry_id"
+        ]
       },
       {
         "key": "death_date",
