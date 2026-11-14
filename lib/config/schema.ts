@@ -1,0 +1,109 @@
+// Zod schemas for /config. Everything category-specific lives in these files,
+// never in code: adding a category = adding a slug + a mo3amle.<slug>.json.
+
+import { z } from "zod";
+
+export const LLM_TASKS = ["read", "classify"] as const;
+export type LlmTask = (typeof LLM_TASKS)[number];
+
+/** The classifier's answer when no configured category clearly fits. */
+export const UNKNOWN_CATEGORY = "unknown";
+
+const slug = z
+  .string()
+  .regex(/^[a-z0-9_]+$/, "must be snake_case (a-z, 0-9, _)")
+  .refine((s) => s !== UNKNOWN_CATEGORY, `"${UNKNOWN_CATEGORY}" is reserved`);
+
+const taskModel = z
+  .object({
+    provider: z.string().min(1),
+    model: z.string().min(1),
+    max_output_tokens: z.number().int().positive(),
+  })
+  .strict();
+
+const modelPrice = z
+  .object({
+    input_per_mtok_usd: z.number().nonnegative(),
+    output_per_mtok_usd: z.number().nonnegative(),
+  })
+  .strict();
+
+export const PipelineConfigSchema = z
+  .object({
+    version: z.number().int().positive(),
+    categories: z
+      .array(slug)
+      .min(1)
+      .refine((xs) => new Set(xs).size === xs.length, "categories must be unique"),
+    classification: z.object({ min_confidence: z.number().min(0).max(1) }).strict(),
+    llm: z
+      .object({
+        tasks: z.object({ read: taskModel, classify: taskModel }).strict(),
+        pricing: z.record(z.string(), modelPrice),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const Mo3amleConfigSchema = z
+  .object({
+    key: z.string().min(1),
+    version: z.number().int().positive(),
+    status: z.enum(["stub", "active"]),
+    display_name: z.object({ en: z.string().min(1), ar: z.string().min(1) }).strict(),
+    description: z.string().min(1),
+    authority: z.string().nullable(),
+    required_documents: z.array(
+      z
+        .object({
+          kind: z.string().min(1),
+          label: z.string().min(1),
+          original_required: z.boolean().nullable(),
+          copies: z.number().int().nonnegative().nullable(),
+          conditions: z.string().nullable(),
+        })
+        .strict(),
+    ),
+    fee_rules: z
+      .object({
+        currency: z.string().nullable(),
+        source: z.string().nullable(),
+        items: z.array(
+          z
+            .object({
+              id: z.string().min(1),
+              label: z.string().min(1),
+              amount: z.number().nonnegative().nullable(), // null until sourced: never invent fees
+              condition: z.string().nullable(),
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+    output_form: z
+      .object({
+        form_name: z.string().nullable(),
+        fields: z.array(
+          z
+            .object({
+              key: z.string().min(1),
+              label: z.string().min(1),
+              source: z.string().min(1),
+              required: z.boolean(),
+              format: z.enum(["text", "date", "id_number", "amount"]),
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type PipelineConfig = z.infer<typeof PipelineConfigSchema>;
+export type Mo3amleConfig = z.infer<typeof Mo3amleConfigSchema>;
+
+export interface LoadedConfig {
+  pipeline: PipelineConfig;
+  categories: Record<string, Mo3amleConfig>;
+}

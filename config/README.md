@@ -1,0 +1,14 @@
+# config/
+
+Data that drives the pipeline. No category is ever named in code.
+
+- `pipeline.json`: the list of category slugs, the classification confidence threshold,
+  which provider and model each LLM task uses, and model pricing (USD per million tokens).
+- `mo3amle.<slug>.json`: one file per category. A category config is our "playbook"
+  (PLAN.md). `status: "stub"` means the details are not programmed yet.
+- `mo3amle.example.json`: template only; never loaded.
+
+Add a category: add its slug to `pipeline.json` and create `mo3amle.<slug>.json`. No code change.
+
+TODO(_lawyer): confirm each description and fill the documents with the practitioner.
+Never invent fees: `amount` stays `null` until sourced.
