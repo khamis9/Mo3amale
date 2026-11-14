@@ -7,7 +7,7 @@ Takes one client case (a mo3amle: a paperwork transaction at a law office in Leb
 Next.js 16 (App Router, TS), React 19, Tailwind only (no other UI library), Supabase (Postgres, Auth, Storage). Tests: node:test + pg.
 
 ## Lanes
-- Hussein: /supabase, /lib/agent, /lib/tools, /lib/supabase, /tests, /config, /cases
+- Hussein: /supabase, /lib (all of it), /tests, /config, /cases, /scripts, /docs
 - Builder 2: /app (UI only). Don't edit another lane's folders without asking.
 
 ## Rules
