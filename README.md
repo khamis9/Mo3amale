@@ -41,6 +41,7 @@ plans for specialist models (OCR, embeddings, prompt guard) are in
 | `npm test` | Everything, including the database lock tests (needs `SUPABASE_DB_URL`) |
 | `npm run agent -- FAKE-0001` | Run Barry's pipeline on one case and print the summary |
 | `npm run eval:cases` | Score extract + check on the FAKE bundles (offline by default, `--live` to call the model) |
+| `npm run send -- <approval-id>` | `--all` | Release approved messages through the outbox (contacts no one yet) |
 
 ## The pipeline
 
@@ -90,5 +91,6 @@ Edit `llm.tasks` (and `llm.pricing`) in `config/pipeline.json`. A new provider i
 - All cases, documents and people are synthetic and labeled FAKE.
 - Five categories exist as stubs. Only `inheritance_deed` lists documents and fields, and those are
   FAKE prototype data, not confirmed legal requirements.
-- Investigation is still a stub, and nothing sends approved messages yet. The legal library is empty,
+- Investigation is still a stub. Approved messages are released to the outbox only (no email or
+  WhatsApp channel yet). The legal library is empty,
   so briefs carry no rules yet.

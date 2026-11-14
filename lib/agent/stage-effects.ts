@@ -2,6 +2,7 @@
 // (briefs + citations) and, for decisive drafts, PENDING approvals. Nothing here
 // approves, sends or executes: that happens only via execute_approved_action().
 
+import type { SendMessagePayload } from "../messaging/channel.ts";
 import { ok, type Result } from "../result.ts";
 import { toBriefRecord } from "./brief-record.ts";
 import type { Draft, StageName, StageResults } from "./stages/types.ts";
@@ -19,7 +20,7 @@ export function approvalFor(draft: Draft): ApprovalRequest {
       recipient: draft.recipient,
       subject: draft.subject,
       body: draft.body,
-    },
+    } satisfies SendMessagePayload, // what lib/messaging/send-approved.ts will release
   };
 }
 
