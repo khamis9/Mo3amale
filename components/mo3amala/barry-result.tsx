@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { AskSummary } from "@/lib/agent/loop"
 import type { PaperReview } from "@/lib/drafts/paper.ts"
 import { BarryAnswer } from "./barry-answer"
+import { BarryPlan } from "./barry-plan"
 import { MemoCard, PlaybookProposalCard, RedlineCard } from "./barry-drafts"
 import { BarrySteps } from "./barry-steps"
 import { LegalPaper } from "./legal-paper"
@@ -38,6 +39,7 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
   const memo = summary.artifacts.find((a) => a.kind === "memo")
   const redline = summary.artifacts.find((a) => a.kind === "redline")
   const proposal = summary.artifacts.find((a) => a.kind === "playbook_proposal")
+  const plan = summary.artifacts.find((a) => a.kind === "plan")
   const onReview = (key: string, value: true | string | null) =>
     setReview((prev) => {
       const next = { ...prev }
@@ -56,7 +58,8 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
       <TabsContent value="answer" className="pt-3">
         <BarryAnswer summary={summary} onOpenDraft={() => setTab("draft")} />
       </TabsContent>
-      <TabsContent value="work" className="pt-3">
+      <TabsContent value="work" className="flex flex-col gap-4 pt-3">
+        {plan?.kind === "plan" && <BarryPlan plan={plan.plan} />}
         <BarrySteps steps={summary.steps} />
         <p className="mt-5 text-xs text-ink-muted">
           {summary.usage.tokensIn.toLocaleString()} tokens in · {summary.usage.tokensOut.toLocaleString()} out · ${summary.usage.costUsd.toFixed(4)} · run {summary.runId.slice(0, 8)}

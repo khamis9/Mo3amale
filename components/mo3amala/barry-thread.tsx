@@ -1,10 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle } from "lucide-react"
+import { cn } from "cn"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { Progress } from "@/lib/queries/progress.ts"
 import type { ThreadMessage } from "@/lib/queries/thread.ts"
 import { BarryAvatar } from "./barry-avatar"
+import { BarryPlan } from "./barry-plan"
 import { BarryResult } from "./barry-result"
 import { BarryStepsSkeleton } from "./barry-steps"
 
@@ -47,8 +50,44 @@ function BarryTurn({ message, open: startOpen }: { message: ThreadMessage; open:
   )
 }
 
+/** What Barry has done so far on the current request, step by step, with his plan if he made one. */
+function LiveWork({ progress }: { progress: Progress | null }) {
+  const steps = progress?.steps ?? []
+  if (!progress?.plan && steps.length === 0) {
+    return (
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-8/12" />
+        </div>
+        <BarryStepsSkeleton />
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {progress?.plan && <BarryPlan plan={progress.plan} />}
+      <ol aria-live="polite" className="flex flex-col gap-2">
+        {steps.map((s) => (
+          <li key={s.n} className="flex items-start gap-2 text-sm">
+            {s.ok ? <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" /> : <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />}
+            <span className="min-w-0">
+              <span className="font-medium text-ink">{s.title}</span>
+              {s.why && <span dir="auto" className="block text-[13px] text-ink-muted">{s.why}</span>}
+            </span>
+          </li>
+        ))}
+        <li className={cn("flex items-center gap-2 text-sm text-barry")}>
+          <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+          Thinking about the next step…
+        </li>
+      </ol>
+    </div>
+  )
+}
+
 /** The conversation on a case, oldest first. The newest answer is open; earlier ones open on click. */
-export function BarryThread({ messages, pendingRequest }: { messages: ThreadMessage[]; pendingRequest: string | null }) {
+export function BarryThread({ messages, pendingRequest, live = null }: { messages: ThreadMessage[]; pendingRequest: string | null; live?: Progress | null }) {
   const lastBarry = messages.findLast((m) => m.role === "barry")?.id
   return (
     <ol className="flex flex-col gap-6">
@@ -65,13 +104,7 @@ export function BarryThread({ messages, pendingRequest }: { messages: ThreadMess
           )}
           <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3" aria-label="Barry is working">
             <BarryAvatar size="md" state="reading" decorative className="mt-0.5" />
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-4 w-11/12" />
-                <Skeleton className="h-4 w-8/12" />
-              </div>
-              <BarryStepsSkeleton />
-            </div>
+            <LiveWork progress={live} />
           </li>
         </>
       )}
