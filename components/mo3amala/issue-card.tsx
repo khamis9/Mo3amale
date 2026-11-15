@@ -7,7 +7,8 @@ export type IssueVariant = "blocking" | "warning" | "resolved"
 
 /**
  * Three levels of urgency, not three colours of the same card:
- *   blocking -> tinted card, solid icon tile (stops the case)
+ *   blocking -> white card, crimson edge, solid icon tile (stops the case; the verdict above
+ *               carries the tint, so the page has one alarm, not one per issue)
  *   warning  -> white card, tinted tile (needs a look)
  *   resolved -> recedes into the paper (history)
  * On the tinted card, secondary text is ink at reduced strength, never grey.
@@ -19,11 +20,11 @@ const VARIANT: Record<
   blocking: {
     label: "Blocking",
     icon: OctagonAlert,
-    card: "border-danger/30 bg-danger-tint",
+    card: "border-line border-s-[3px] border-s-crimson bg-surface",
     tile: "bg-danger text-white",
     label_: "text-danger",
     title: "text-ink",
-    body: "text-ink/80",
+    body: "text-ink-muted",
   },
   warning: {
     label: "Warning",
@@ -55,6 +56,8 @@ export interface IssueCardProps {
   actions?: ReactNode
   /** Small meta text next to the variant label, e.g. "Found by Barry". */
   meta?: ReactNode
+  /** Replaces the variant label ("Blocking"), e.g. in another interface language. */
+  label?: string
   className?: string
 }
 
@@ -64,7 +67,7 @@ export interface IssueCardProps {
  * title carries no dir of its own), so an Arabic issue mirrors as a whole: icon,
  * title and status line stay together. Body and meta keep their own dir="auto".
  */
-export function IssueCard({ variant, title, children, chips, actions, meta, className }: IssueCardProps) {
+export function IssueCard({ variant, title, children, chips, actions, meta, label, className }: IssueCardProps) {
   const v = VARIANT[variant]
   const Icon = v.icon
   return (
@@ -77,7 +80,7 @@ export function IssueCard({ variant, title, children, chips, actions, meta, clas
           {title}
         </h3>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5">
-          <span className={cn("font-bold", v.label_)}>{v.label}</span>
+          <span className={cn("font-bold", v.label_)}>{label ?? v.label}</span>
           {meta && (
             <>
               <span aria-hidden className={v.body}>

@@ -21,13 +21,29 @@ export const ACCEPTED_MIME_TYPES = ["image/jpeg", "image/png"] as const;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_FILES = 20;
 
-/** Why a file is refused, or null when it is accepted. */
-export function rejectFileReason(file: { type: string; size: number }): string | null {
-  if (file.type === "application/pdf") return "PDFs aren't supported yet. Please upload photos or scans as JPG or PNG.";
-  if (!(ACCEPTED_MIME_TYPES as readonly string[]).includes(file.type)) return "Only JPG and PNG files are accepted.";
-  if (file.size === 0) return "The file is empty.";
-  if (file.size > MAX_FILE_BYTES) return "The file is larger than 20 MB.";
+export const FILE_REJECTIONS = ["pdf", "type", "empty", "size"] as const;
+export type FileRejection = (typeof FILE_REJECTIONS)[number];
+
+/** Why a file is refused, as a code the interface words in its own language; null when accepted. */
+export function fileRejection(file: { type: string; size: number }): FileRejection | null {
+  if (file.type === "application/pdf") return "pdf";
+  if (!(ACCEPTED_MIME_TYPES as readonly string[]).includes(file.type)) return "type";
+  if (file.size === 0) return "empty";
+  if (file.size > MAX_FILE_BYTES) return "size";
   return null;
+}
+
+const REJECTION_TEXT: Record<FileRejection, string> = {
+  pdf: "PDFs aren't supported yet. Please upload photos or scans as JPG or PNG.",
+  type: "Only JPG and PNG files are accepted.",
+  empty: "The file is empty.",
+  size: "The file is larger than 20 MB.",
+};
+
+/** Why a file is refused (English, for the server and tests), or null when it is accepted. */
+export function rejectFileReason(file: { type: string; size: number }): string | null {
+  const code = fileRejection(file);
+  return code ? REJECTION_TEXT[code] : null;
 }
 
 const EXTENSIONS: Record<string, string> = {

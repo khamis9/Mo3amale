@@ -10,10 +10,11 @@ import { BarryAvatar } from "./barry-avatar"
 import { BarryPlan } from "./barry-plan"
 import { BarryResult } from "./barry-result"
 import { BarryStepsSkeleton } from "./barry-steps"
+import { useT } from "./i18n"
 
-function time(iso: string): string {
+function time(iso: string, lang: string): string {
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(lang === "ar" ? "ar-LB-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" })
 }
 
 function LawyerTurn({ body, at }: { body: string; at: string }) {
@@ -26,6 +27,7 @@ function LawyerTurn({ body, at }: { body: string; at: string }) {
 }
 
 function BarryTurn({ message, open: startOpen }: { message: ThreadMessage; open: boolean }) {
+  const { t, lang } = useT()
   const [open, setOpen] = useState(startOpen)
   if (!message.answer) return null
   return (
@@ -38,13 +40,12 @@ function BarryTurn({ message, open: startOpen }: { message: ThreadMessage; open:
           <button type="button" onClick={() => setOpen(true)} className="group w-full rounded-lg text-start">
             <p dir="auto" className="line-clamp-3 text-sm whitespace-pre-wrap text-ink">{message.body}</p>
             <span className="mt-1 inline-flex items-center gap-1 text-xs text-ink-muted group-hover:text-ink">
-              {message.answer.steps.length} steps · {message.answer.citations.length} citations
-              {message.answer.artifacts.length ? ` · ${message.answer.artifacts.length} drafts` : ""} · show
+              {t.chat.show(message.answer.steps.length, message.answer.citations.length, message.answer.artifacts.length)}
               <ChevronDown aria-hidden className="size-3.5" />
             </span>
           </button>
         )}
-        <span className="mt-1 block text-[11px] text-ink-muted">{time(message.createdAt)}</span>
+        <span className="mt-1 block text-[11px] text-ink-muted tabular-nums">{time(message.createdAt, lang)}</span>
       </div>
     </div>
   )
@@ -52,6 +53,7 @@ function BarryTurn({ message, open: startOpen }: { message: ThreadMessage; open:
 
 /** What Barry has done so far on the current request, step by step, with his plan if he made one. */
 function LiveWork({ progress }: { progress: Progress | null }) {
+  const { t } = useT()
   const steps = progress?.steps ?? []
   if (!progress?.plan && steps.length === 0) {
     return (
@@ -79,7 +81,7 @@ function LiveWork({ progress }: { progress: Progress | null }) {
         ))}
         <li className={cn("flex items-center gap-2 text-sm text-barry")}>
           <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
-          Thinking about the next step…
+          {t.chat.thinking}
         </li>
       </ol>
     </div>
@@ -88,12 +90,13 @@ function LiveWork({ progress }: { progress: Progress | null }) {
 
 /** The conversation on a case, oldest first. The newest answer is open; earlier ones open on click. */
 export function BarryThread({ messages, pendingRequest, live = null }: { messages: ThreadMessage[]; pendingRequest: string | null; live?: Progress | null }) {
+  const { t, lang } = useT()
   const lastBarry = messages.findLast((m) => m.role === "barry")?.id
   return (
     <ol className="flex flex-col gap-6">
       {messages.map((m) => (
         <li key={m.id}>
-          {m.role === "lawyer" ? <LawyerTurn body={m.body} at={time(m.createdAt)} /> : <BarryTurn message={m} open={m.id === lastBarry && !pendingRequest} />}
+          {m.role === "lawyer" ? <LawyerTurn body={m.body} at={time(m.createdAt, lang)} /> : <BarryTurn message={m} open={m.id === lastBarry && !pendingRequest} />}
         </li>
       ))}
       {pendingRequest !== null && (
@@ -102,7 +105,7 @@ export function BarryThread({ messages, pendingRequest, live = null }: { message
           {messages.at(-1)?.body !== pendingRequest && (
             <li><LawyerTurn body={pendingRequest} at="" /></li>
           )}
-          <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3" aria-label="Barry is working">
+          <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3" aria-label={t.chat.working}>
             <BarryAvatar size="md" state="reading" decorative className="mt-0.5" />
             <LiveWork progress={live} />
           </li>

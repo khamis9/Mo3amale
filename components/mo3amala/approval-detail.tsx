@@ -115,7 +115,7 @@ function ApprovalScreen({ item, onChanged }: { item: ApprovalListItem; onChanged
   const description = (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <ApprovalStateBadge state={shownState} />
-      <Link href={`/cases/${item.case_id}`} dir="auto" className="underline decoration-ink/30 hover:decoration-ink">
+      <Link href={`/workspace?case=${encodeURIComponent(item.case_id)}`} dir="auto" className="underline decoration-ink/30 hover:decoration-ink">
         {[item.caseRef ?? "Case", item.clientName].filter(Boolean).join(" · ")}
       </Link>
       <span className="text-sm">Requested {formatUpdated(item.requested_at)}</span>

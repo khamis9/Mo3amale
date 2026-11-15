@@ -84,6 +84,12 @@ const OUTCOME_LINES: Record<Outcome, string> = {
   NO_CATEGORY: "Run finished · for your review",
 };
 
+/** The fixed stage a step stands for (a fixed-pipeline run), or null for one of Barry's own steps.
+ *  Lets a view use its own translated stage title where there is one, and Barry's title otherwise. */
+export function stageOf(step: Pick<RunStep, "key">): RunStage | null {
+  return isStage(step.key) ? step.key : null;
+}
+
 function isStage(s: string): s is RunStage {
   return (RUN_STAGES as readonly string[]).includes(s);
 }

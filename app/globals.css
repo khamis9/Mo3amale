@@ -103,6 +103,8 @@
      their "Fallback" faces are Arial-based and would otherwise catch Arabic first. */
   --font-sans: "Inter", "IBM Plex Sans Arabic", var(--font-inter), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
   --font-heading: "Inter", "IBM Plex Sans Arabic", var(--font-inter), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  /* Display serif: case titles and the verdict title only. Arabic falls through to Plex Arabic. */
+  --font-display: var(--font-newsreader), "IBM Plex Sans Arabic", var(--font-plex-arabic), Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-sm: calc(var(--radius) * 0.5);
@@ -195,6 +197,82 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/*
+ * Workspace motion. Every rule sits behind `no-preference`, so reduced motion shows the
+ * final state at once. Unlayered on purpose: it beats the utility layer (e.g. animate-pulse).
+ */
+@keyframes ws-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ws-slide-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ws-shimmer {
+  from { background-position: 250% 0; }
+  to { background-position: -150% 0; }
+}
+@keyframes ws-check-draw {
+  from { stroke-dashoffset: 10; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes ws-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@keyframes ws-hop {
+  0%, 100% { transform: translateY(0); }
+  35% { transform: translateY(-5px) rotate(-6deg); }
+  65% { transform: translateY(0) rotate(3deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Barry hops once (a decision taken). */
+  .ws-hop {
+    animation: ws-hop 520ms ease-out 1;
+  }
+
+  /* Skeletons: a soft light sweep over the grey block. */
+  [data-slot="skeleton"] {
+    background-image: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.6) 50%, transparent 100%);
+    background-size: 60% 100%;
+    background-repeat: no-repeat;
+    animation: ws-shimmer 1.5s ease-in-out infinite;
+  }
+
+  /* Children fade up one after another, 40ms apart (centre sections on a case switch). */
+  .ws-stagger > * {
+    animation: ws-fade-up 260ms ease-out both;
+  }
+  .ws-stagger > :nth-child(2) { animation-delay: 40ms; }
+  .ws-stagger > :nth-child(3) { animation-delay: 80ms; }
+  .ws-stagger > :nth-child(4) { animation-delay: 120ms; }
+  .ws-stagger > :nth-child(5) { animation-delay: 160ms; }
+  .ws-stagger > :nth-child(6) { animation-delay: 200ms; }
+  .ws-stagger > :nth-child(n + 7) { animation-delay: 240ms; }
+
+  /* One element entering; the caller sets animation-delay for a sequence (issue cards, hood steps). */
+  .ws-enter {
+    animation: ws-slide-in 280ms ease-out both;
+  }
+  .ws-fade {
+    animation: ws-fade-up 220ms ease-out both;
+  }
+
+  /* The tick of a lucide CircleCheck draws itself in. */
+  .ws-check-draw path {
+    stroke-dasharray: 10;
+    animation: ws-check-draw 300ms ease-out 80ms both;
+  }
+
+  .ws-pop {
+    animation: ws-pop 260ms ease-out both;
   }
 }
 

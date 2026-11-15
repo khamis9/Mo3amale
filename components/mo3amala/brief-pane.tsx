@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { BookX, ChevronDown, CircleCheck, OctagonX } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
@@ -8,15 +8,18 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { CaseStatus } from "@/lib/case-status.ts"
+import { BRIEF_SHAPE_ERROR } from "@/lib/queries/brief.ts"
 import { countIssues, isFactSupported, isRuleVerified, parseBbox } from "@/lib/queries/brief-rules.ts"
 import type { BriefDecision, BriefIssue, BriefRoute, BriefView, CitationRow } from "@/lib/queries/brief-types.ts"
 import type { DocumentRow } from "@/lib/queries/types.ts"
 import { ArticleSheet, articleLabel } from "./article-sheet"
+import { BarryAvatar } from "./barry-avatar"
 import { BarryStatusLine } from "./barry-status-line"
 import { formatUpdated } from "./case-list"
 import { CitationChip } from "./citation-chip"
 import { DocumentPreviewSheet } from "./document-preview-sheet"
 import { IssueCard } from "./issue-card"
+import { useT } from "./i18n"
 import { UnverifiedNote } from "./unverified-note"
 import { useBrief } from "./use-case-data"
 
@@ -29,7 +32,7 @@ export interface BriefPaneProps {
 }
 
 // Plain labels on purpose: asking the client or the lawyer goes through approvals, not through this pane.
-const ROUTE_LABEL: Record<BriefRoute, string> = {
+export const ROUTE_LABEL: Record<BriefRoute, string> = {
   client: "Ask client",
   lawyer: "Lawyer to review",
   auto: "Resolved by Barry",
@@ -49,7 +52,8 @@ export function BriefPane({ caseId, documents = [], caseStatus }: BriefPaneProps
       <div className="mt-3">
         {state.status === "loading" && <BriefSkeleton />}
         {state.status === "signed-out" && <p className="text-sm text-ink-muted">Sign in to read the brief.</p>}
-        {state.status === "error" && (
+        {state.status === "error" && state.message === BRIEF_SHAPE_ERROR && <BriefUnfinished />}
+        {state.status === "error" && state.message !== BRIEF_SHAPE_ERROR && (
           <div className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-4">
             <p role="alert" className="text-sm text-danger">
               The brief could not be loaded. {state.message}
@@ -93,10 +97,25 @@ function NoBrief({ reading }: { reading: boolean }) {
   )
 }
 
-function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[] }) {
+/** A stored brief that failed validation: never shown, the schema never loosened. Barry can write it again. */
+export function BriefUnfinished() {
+  const { t } = useT()
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-lg border border-line bg-surface p-4">
+      <BarryAvatar size="md" decorative className="shrink-0" />
+      <p className="pt-1 text-sm text-ink">{t.center.unfinished}</p>
+    </div>
+  )
+}
+
+/**
+ * Citation chips for one brief plus the document and article sheets they open.
+ * Render `sheets` once; call `chips(ids)` wherever citation ids are listed.
+ */
+export function useCitationChips(brief: BriefView, documents: DocumentRow[]): { chips: (ids: string[]) => ReactNode[] | null; sheets: ReactNode } {
+  const { t } = useT()
   const [openId, setOpenId] = useState<string | null>(null)
-  const [showResolved, setShowResolved] = useState(false)
-  const { body, citations, articles } = brief
+  const { citations, articles } = brief
 
   const open = openId ? (citations[openId] ?? null) : null
   const openArticle = open?.kind === "article" ? open : null
@@ -106,7 +125,7 @@ function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[
     documents.find((d) => d.id === c.document_id) ?? {
       id: c.document_id ?? c.id,
       case_id: brief.caseId,
-      normalized_name: "Document",
+      normalized_name: t.common.document,
       doc_type: null,
       issue_date: null,
       page_count: null,
@@ -119,8 +138,8 @@ function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[
     return rows.map((c) => {
       const label =
         c.kind === "article"
-          ? articleLabel(c.article_id ? (articles[c.article_id] ?? null) : null)
-          : { source: documentOf(c).normalized_name, locator: c.page ? `p. ${c.page}` : "page not given" }
+          ? articleLabel(c.article_id ? (articles[c.article_id] ?? null) : null, t)
+          : { source: documentOf(c).normalized_name, locator: c.page ? t.citation.page(c.page) : t.citation.noPage }
       return (
         <CitationChip
           key={c.id}
@@ -128,7 +147,7 @@ function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[
           source={label.source}
           locator={label.locator}
           data-verified={c.verified}
-          title={c.verified ? undefined : "Citation not verified"}
+          title={c.verified ? undefined : t.citation.notVerified}
           className={c.verified ? undefined : "border-warn/50"}
           onClick={() => setOpenId(c.id)}
         />
@@ -136,35 +155,63 @@ function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[
     })
   }
 
+  const sheets = (
+    <>
+      <ArticleSheet
+        citation={openArticle}
+        article={openArticle?.article_id ? (articles[openArticle.article_id] ?? null) : null}
+        onClose={() => setOpenId(null)}
+      />
+      <DocumentPreviewSheet
+        doc={openDocument ? documentOf(openDocument) : null}
+        cited={
+          openDocument
+            ? { page: openDocument.page, text: openDocument.cited_text, bbox: parseBbox(openDocument.bbox), verified: openDocument.verified }
+            : null
+        }
+        onClose={() => setOpenId(null)}
+      />
+    </>
+  )
+  return { chips, sheets }
+}
+
+/** What Barry found, the legal statement only under the citation rule, then why it is resolved. */
+export function IssueBody({ issue, citations }: { issue: BriefIssue; citations: Record<string, CitationRow> }) {
+  const { t } = useT()
+  const hasArticle = issue.citations.some((id) => citations[id]?.kind === "article")
+  const verified = isRuleVerified(issue, citations)
+  return (
+    <>
+      <p dir="auto">{issue.text}</p>
+      {/* The citation rule: a legal statement appears only with a verified article citation. */}
+      {(issue.rule || hasArticle) &&
+        (verified ? (
+          issue.rule && (
+            <p dir="auto" data-rule className="mt-2">
+              {issue.rule}
+            </p>
+          )
+        ) : (
+          <UnverifiedNote className="mt-2" />
+        ))}
+      {issue.resolution && (
+        <p dir="auto" className="mt-2">
+          <span className="font-semibold">{t.center.whyResolved} </span>
+          {issue.resolution}
+        </p>
+      )}
+    </>
+  )
+}
+
+function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[] }) {
+  const [showResolved, setShowResolved] = useState(false)
+  const { body, citations } = brief
+  const { chips, sheets } = useCitationChips(brief, documents)
+
   const openIssues = body.issues.filter((i) => i.severity !== "resolved")
   const resolved = body.issues.filter((i) => i.severity === "resolved")
-
-  const issueBody = (issue: BriefIssue) => {
-    const hasArticle = issue.citations.some((id) => citations[id]?.kind === "article")
-    const verified = isRuleVerified(issue, citations)
-    return (
-      <>
-        <p dir="auto">{issue.text}</p>
-        {/* The citation rule: a legal statement appears only with a verified article citation. */}
-        {(issue.rule || hasArticle) &&
-          (verified ? (
-            issue.rule && (
-              <p dir="auto" data-rule className="mt-2">
-                {issue.rule}
-              </p>
-            )
-          ) : (
-            <UnverifiedNote className="mt-2" />
-          ))}
-        {issue.resolution && (
-          <p dir="auto" className="mt-2">
-            <span className="font-semibold">Why it is resolved: </span>
-            {issue.resolution}
-          </p>
-        )}
-      </>
-    )
-  }
 
   return (
     <div className="space-y-7">
@@ -213,7 +260,7 @@ function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[
                 meta={ROUTE_LABEL[issue.route]}
                 chips={chips(issue.citations)}
               >
-                {issueBody(issue)}
+                <IssueBody issue={issue} citations={citations} />
               </IssueCard>
             ))}
           </div>
@@ -235,7 +282,7 @@ function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[
             <div id="brief-resolved" hidden={!showResolved} className="mt-3 space-y-3">
               {resolved.map((issue) => (
                 <IssueCard key={issue.id} variant="resolved" title={issue.title} meta={ROUTE_LABEL[issue.route]} chips={chips(issue.citations)}>
-                  {issueBody(issue)}
+                  <IssueBody issue={issue} citations={citations} />
                 </IssueCard>
               ))}
             </div>
@@ -267,25 +314,12 @@ function Brief({ brief, documents }: { brief: BriefView; documents: DocumentRow[
 
       <p className="border-t border-line pt-4 text-[13px] text-ink-muted">Draft for the lawyer&apos;s review, not legal advice.</p>
 
-      <ArticleSheet
-        citation={openArticle}
-        article={openArticle?.article_id ? (articles[openArticle.article_id] ?? null) : null}
-        onClose={() => setOpenId(null)}
-      />
-      <DocumentPreviewSheet
-        doc={openDocument ? documentOf(openDocument) : null}
-        cited={
-          openDocument
-            ? { page: openDocument.page, text: openDocument.cited_text, bbox: parseBbox(openDocument.bbox), verified: openDocument.verified }
-            : null
-        }
-        onClose={() => setOpenId(null)}
-      />
+      {sheets}
     </div>
   )
 }
 
-const DECISION: Record<BriefDecision, { title: string; icon: LucideIcon; card: string; tile: string }> = {
+export const DECISION: Record<BriefDecision, { title: string; icon: LucideIcon; card: string; tile: string }> = {
   READY: { title: "Ready", icon: CircleCheck, card: "border-ok/30 bg-ok-tint", tile: "bg-ok text-white" },
   // Crimson is reserved for primary actions and BLOCKED.
   BLOCKED: { title: "Blocked", icon: OctagonX, card: "border-danger/30 bg-danger-tint", tile: "bg-crimson text-white" },
@@ -296,17 +330,20 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`
 }
 
+/** Barry's verdict in one sentence, from the brief's decision and issue counts. */
+export function verdictSentence(brief: BriefView): string {
+  const counts = countIssues(brief.body)
+  if (brief.body.decision === "NO_PLAYBOOK") return "Barry wrote this brief without verified playbook checks, so it carries no Ready or Blocked decision."
+  if (brief.body.decision === "BLOCKED") return `${plural(counts.blocking, "blocking issue")} must be cleared before this case can move on.`
+  return "Nothing blocks this case."
+}
+
 function DecisionBanner({ brief }: { brief: BriefView }) {
   const d = DECISION[brief.body.decision]
   const Icon = d.icon
   const counts = countIssues(brief.body)
   const written = brief.writtenAt ? formatUpdated(brief.writtenAt) : ""
-  const summary =
-    brief.body.decision === "NO_PLAYBOOK"
-      ? "Barry wrote this brief without playbook checks, so it carries no Ready or Blocked decision."
-      : brief.body.decision === "BLOCKED"
-        ? `${plural(counts.blocking, "blocking issue")} must be cleared before this case can move on.`
-        : "Nothing blocks this case."
+  const summary = verdictSentence(brief)
 
   return (
     <div data-decision={brief.body.decision} className={cn("flex gap-3.5 rounded-lg border p-4", d.card)}>

@@ -27,6 +27,9 @@ async function loadArticles(supabase: SupabaseClient, ids: string[]): Promise<Re
   return ok(articles);
 }
 
+/** Message for a stored body that fails briefBodySchema; the UI shows a neutral "run Barry again" card for it. */
+export const BRIEF_SHAPE_ERROR = "This brief is not in the expected format, so it is not shown.";
+
 /** Latest brief for a case, or null when Barry has not written one. A body that fails validation is an error. */
 export async function getBrief(supabase: SupabaseClient, caseId: string): Promise<Result<BriefView | null>> {
   const fixtureOrNull = (): Result<BriefView | null> =>
@@ -41,7 +44,7 @@ export async function getBrief(supabase: SupabaseClient, caseId: string): Promis
   if (!row) return fixtureOrNull();
 
   const body = briefBodySchema.safeParse(row.body);
-  if (!body.success) return fail("This brief is not in the expected format, so it is not shown.", "BRIEF_SHAPE");
+  if (!body.success) return fail(BRIEF_SHAPE_ERROR, "BRIEF_SHAPE");
 
   const citeRes = await supabase.from("citations").select("*").eq("owner_type", "brief").eq("owner_id", row.id);
   if (citeRes.error && !isMissingTable(citeRes.error)) return fail(citeRes.error.message, citeRes.error.code);

@@ -10,19 +10,21 @@ import { BarryPlan } from "./barry-plan"
 import { MemoCard, PlaybookProposalCard, RedlineCard } from "./barry-drafts"
 import { BarrySteps } from "./barry-steps"
 import { LegalPaper } from "./legal-paper"
+import { useT } from "./i18n"
 
 type Tab = "answer" | "work" | "draft"
 type ClientMessage = Extract<AskSummary["artifacts"][number], { kind: "client_message" }>
 
 function ClientMessageCard({ m }: { m: ClientMessage }) {
+  const { t } = useT()
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-ink">Message to the client</h3>
+      <h3 className="text-sm font-semibold text-ink">{t.chat.clientMessage}</h3>
       <p className={cn("text-[13px]", m.filedForApproval ? "text-lawyer" : "text-ink-muted")}>
-        {m.filedForApproval ? "Filed for your approval. Nothing is sent until you approve it." : "Not filed for approval: the playbook isn't confirmed, so this draft is indicative only."}
+        {m.filedForApproval ? t.chat.filed : t.chat.notFiled}
       </p>
       <div className="rounded-lg border border-line bg-paper p-4 text-sm">
-        <p className="text-ink-muted">To <span dir="auto" className="font-medium text-ink">{m.to}</span></p>
+        <p className="text-ink-muted">{t.chat.to} <span dir="auto" className="font-medium text-ink">{m.to}</span></p>
         <p dir="auto" className="mt-1 font-semibold text-ink">{m.subject}</p>
         <p dir="auto" className="mt-2 whitespace-pre-wrap text-ink">{m.body}</p>
       </div>
@@ -32,6 +34,7 @@ function ClientMessageCard({ m }: { m: ClientMessage }) {
 
 /** One answer from Barry in full: the answer, how he worked it out, and his drafts. */
 export function BarryResult({ summary }: { summary: AskSummary }) {
+  const { t } = useT()
   const [tab, setTab] = useState<Tab>("answer")
   const [review, setReview] = useState<PaperReview>({})
   const paper = summary.artifacts.find((a) => a.kind === "paper")
@@ -51,9 +54,9 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
       <TabsList variant="line">
-        <TabsTrigger value="answer">Answer</TabsTrigger>
-        <TabsTrigger value="work">How I worked · {summary.steps.length}</TabsTrigger>
-        <TabsTrigger value="draft" disabled={!paper && !message && !memo && !redline && !proposal}>Drafts</TabsTrigger>
+        <TabsTrigger value="answer">{t.chat.tabs.answer}</TabsTrigger>
+        <TabsTrigger value="work">{t.chat.tabs.work(summary.steps.length)}</TabsTrigger>
+        <TabsTrigger value="draft" disabled={!paper && !message && !memo && !redline && !proposal}>{t.chat.tabs.drafts}</TabsTrigger>
       </TabsList>
       <TabsContent value="answer" className="pt-3">
         <BarryAnswer summary={summary} onOpenDraft={() => setTab("draft")} />
@@ -61,8 +64,13 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
       <TabsContent value="work" className="flex flex-col gap-4 pt-3">
         {plan?.kind === "plan" && <BarryPlan plan={plan.plan} />}
         <BarrySteps steps={summary.steps} />
-        <p className="mt-5 text-xs text-ink-muted">
-          {summary.usage.tokensIn.toLocaleString()} tokens in · {summary.usage.tokensOut.toLocaleString()} out · {summary.usage.costUsd === null ? "cost unknown" : `$${summary.usage.costUsd.toFixed(4)}`} · run {summary.runId.slice(0, 8)}
+        <p className="mt-5 text-xs text-ink-muted tabular-nums">
+          {t.chat.usage(
+            summary.usage.tokensIn.toLocaleString("en-GB"),
+            summary.usage.tokensOut.toLocaleString("en-GB"),
+            summary.usage.costUsd === null ? t.chat.costUnknown : `$${summary.usage.costUsd.toFixed(4)}`,
+            summary.runId.slice(0, 8)
+          )}
         </p>
       </TabsContent>
       <TabsContent value="draft" className="flex flex-col gap-8 pt-3">

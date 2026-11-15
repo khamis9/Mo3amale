@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { CircleAlert, LoaderCircle } from "lucide-react"
 import type { AuthError } from "@supabase/supabase-js"
 import { Button } from "@/components/ui/button"
@@ -24,8 +24,14 @@ function describeAuthError(error: AuthError): string {
   return `Sign-in failed: ${error.message}`
 }
 
+/** Only same-site paths: "//host" and "/\\host" would leave the site. */
+function safeNext(value: string | null): string {
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/workspace"
+}
+
 export function LoginForm() {
   const router = useRouter()
+  const next = safeNext(useSearchParams().get("next"))
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -59,7 +65,7 @@ export function LoginForm() {
         setPending(false)
         return
       }
-      router.replace("/cases")
+      router.replace(next)
     } catch {
       setFormError("Can't reach the sign-in service. Check your internet connection and try again.")
       setPending(false)

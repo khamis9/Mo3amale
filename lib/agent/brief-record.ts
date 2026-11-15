@@ -15,8 +15,23 @@ export interface CitationRecord {
   verified: boolean;
 }
 
+/** The stored decision: the read side (lib/queries/brief-types.ts briefBodySchema) accepts only these. */
+export type StoredBriefDecision = "READY" | "BLOCKED" | "NO_PLAYBOOK";
+
+/** briefs.body as save_brief() stores it. */
+export type StoredBriefBody = Omit<BriefBody, "decision"> & { decision: StoredBriefDecision };
+
+/**
+ * UNDETERMINED (playbook not confirmed by the lawyer) has no stored value of its own.
+ * It maps to NO_PLAYBOOK: no verified playbook, so no Ready or Blocked decision. Never to READY (rule 5).
+ * The brief's next steps already say the checks are not decisive.
+ */
+export function toStoredDecision(decision: BriefBody["decision"]): StoredBriefDecision {
+  return decision === "UNDETERMINED" ? "NO_PLAYBOOK" : decision;
+}
+
 export interface BriefRecord {
-  body: BriefBody;
+  body: StoredBriefBody;
   citations: CitationRecord[];
 }
 
@@ -30,8 +45,9 @@ export function toBriefRecord(data: StageDataMap["brief"], newId: () => string):
       if (!id) missing.push(ref);
       return id ?? ref;
     });
-  const body: BriefBody = {
+  const body: StoredBriefBody = {
     ...data.body,
+    decision: toStoredDecision(data.body.decision),
     facts: data.body.facts.map((f) => ({ ...f, citations: remap(f.citations) })),
     issues: data.body.issues.map((i) => ({ ...i, citations: remap(i.citations) })),
   };

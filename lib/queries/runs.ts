@@ -3,17 +3,15 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fail, ok, type Result } from "../result.ts";
+import { RUN_STALE_MINUTES } from "./case-state.ts";
 import { isMissingTable } from "./cases.ts";
 import { deriveProgress, RUN_EVENT_TYPES, type RunEventRow, type RunProgress, type RunRow, type StageResultRow } from "./run-progress.ts";
 
 /** Far more than one run's events: a run is capped well below this many steps by config. */
 const MAX_RUN_EVENTS = 200;
 
-/**
- * A run with no ended_at older than this is treated as abandoned (the server stopped
- * mid-run and could not close it), so it does not block the button forever.
- */
-export const RUN_STALE_MINUTES = 30;
+// Defined with the case state (a stale open run reads as stopped there too); re-exported here.
+export { RUN_STALE_MINUTES } from "./case-state.ts";
 
 const RUN_COLUMNS = "id, case_id, started_at, ended_at";
 

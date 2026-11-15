@@ -10,28 +10,36 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { getBrowserSupabase } from "@/app/_lib/supabase-browser"
-import { createCase, registerDocuments } from "@/app/cases/actions"
-import { DOCS_BUCKET } from "@/lib/queries/cases.ts"
+import { createCase } from "@/app/cases/actions"
 import {
   ACCEPTED_MIME_TYPES,
   MAX_FILES,
   NEW_CASE_CATEGORIES,
   SELECTABLE_CATEGORIES,
-  documentStoragePath,
-  rejectFileReason,
+  fileRejection,
   type NewCaseCategory,
 } from "@/lib/queries/new-case.ts"
+import { uploadCaseDocuments } from "./upload-documents"
+import { useT } from "./i18n"
 
 type Phase = { step: "idle" } | { step: "working"; label: string } | { step: "error"; message: string; caseId?: string }
 
-async function sha256Hex(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
-}
-
-/** "New case" dialog: creates a FAKE case, uploads its files to the private bucket, then opens it. */
-export function NewCaseSheet() {
+/**
+ * "New case" dialog: creates a FAKE case, uploads its files to the private bucket, then opens it.
+ * `triggerVariant` lets a screen that already has its crimson action show the trigger as outline.
+ */
+export function NewCaseSheet({
+  triggerVariant = "default",
+  triggerClassName,
+  triggerLabel,
+}: {
+  triggerVariant?: "default" | "outline"
+  triggerClassName?: string
+  /** The trigger's text (the workspace passes it in the interface language). */
+  triggerLabel?: string
+}) {
   const router = useRouter()
+  const { t, lang } = useT()
   const [open, setOpen] = useState(false)
   const [clientName, setClientName] = useState("")
   const [category, setCategory] = useState<NewCaseCategory>("inheritance_deed")
@@ -48,13 +56,13 @@ export function NewCaseSheet() {
     const accepted: File[] = []
     const errors: string[] = []
     for (const f of Array.from(list)) {
-      const reason = rejectFileReason(f)
-      if (reason) errors.push(`${f.name}: ${reason}`)
+      const code = fileRejection(f)
+      if (code) errors.push(`${f.name}: ${t.docs.reject[code]}`)
       else accepted.push(f)
     }
     setFiles((prev) => {
       const next = [...prev, ...accepted]
-      if (next.length > MAX_FILES) errors.push(`At most ${MAX_FILES} files per case.`)
+      if (next.length > MAX_FILES) errors.push(t.newCase.tooMany(MAX_FILES))
       return next.slice(0, MAX_FILES)
     })
     setFileErrors(errors)
@@ -70,40 +78,23 @@ export function NewCaseSheet() {
     e.preventDefault()
     if (working) return
     const supabase = getBrowserSupabase()
-    if (!supabase) return setPhase({ step: "error", message: "Supabase is not configured for this environment." })
+    if (!supabase) return setPhase({ step: "error", message: t.docs.noSupabase })
     const { data } = await supabase.auth.getSession()
     const token = data.session?.access_token
-    if (!token) return setPhase({ step: "error", message: "Sign in again: no session." })
-    if (files.length === 0) return setPhase({ step: "error", message: "Add at least one file." })
+    if (!token) return setPhase({ step: "error", message: t.docs.noSession })
+    if (files.length === 0) return setPhase({ step: "error", message: t.newCase.addOne })
 
-    setPhase({ step: "working", label: "Creating the case…" })
+    setPhase({ step: "working", label: t.newCase.creating })
     const created = await createCase(token, { clientName, category, note: note || undefined })
     if (!created.ok) return setPhase({ step: "error", message: created.error })
     const caseId = created.value.id
 
-    const uploaded: { id: string; fileName: string; mimeType: (typeof ACCEPTED_MIME_TYPES)[number]; sha256: string }[] = []
-    const failed: string[] = []
-    for (const [i, file] of files.entries()) {
-      setPhase({ step: "working", label: `Uploading ${i + 1} of ${files.length}…` })
-      const id = crypto.randomUUID()
-      const mimeType = file.type as (typeof ACCEPTED_MIME_TYPES)[number]
-      const path = documentStoragePath(caseId, id, mimeType)
-      // The user's own session: the storage policy lets paralegals upload to this private bucket.
-      const { error } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, { contentType: mimeType, upsert: false })
-      if (error) failed.push(`${file.name}: ${error.message}`)
-      else uploaded.push({ id, fileName: file.name, mimeType, sha256: await sha256Hex(file) })
-    }
-
-    if (uploaded.length > 0) {
-      setPhase({ step: "working", label: "Recording the documents…" })
-      const registered = await registerDocuments(token, { caseId, documents: uploaded })
-      if (!registered.ok) failed.push(registered.error)
-    }
+    const { failed } = await uploadCaseDocuments(supabase, token, caseId, files, (label) => setPhase({ step: "working", label }), t.docs)
     if (failed.length > 0) {
-      return setPhase({ step: "error", message: `The case was created, but some files did not go through:\n${failed.join("\n")}`, caseId })
+      return setPhase({ step: "error", message: t.newCase.partial(failed.join("\n")), caseId })
     }
     setOpen(false)
-    router.push(`/cases/${caseId}`)
+    router.push(`/workspace?case=${encodeURIComponent(caseId)}`)
   }
 
   function reset(nextOpen: boolean) {
@@ -121,25 +112,25 @@ export function NewCaseSheet() {
   return (
     <Sheet open={open} onOpenChange={reset}>
       <SheetTrigger asChild>
-        <Button>
+        <Button variant={triggerVariant} className={triggerClassName}>
           <Plus aria-hidden />
-          New case
+          {triggerLabel ?? t.newCase.title}
         </Button>
       </SheetTrigger>
       <SheetContent className="sm:max-w-lg">
         <form onSubmit={onSubmit} className="flex h-full flex-col">
           <SheetHeader>
-            <SheetTitle>New case</SheetTitle>
-            <SheetDescription>Demo only: use FAKE names and documents. The case is labeled FAKE.</SheetDescription>
+            <SheetTitle>{t.newCase.title}</SheetTitle>
+            <SheetDescription>{t.newCase.description}</SheetDescription>
           </SheetHeader>
           <SheetBody className="flex flex-col gap-6 py-5">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="client-name">Client name</Label>
+              <Label htmlFor="client-name">{t.newCase.client}</Label>
               <Input id="client-name" value={clientName} onChange={(e) => setClientName(e.target.value)} required minLength={2} maxLength={200} disabled={working} />
             </div>
 
             <fieldset className="flex flex-col gap-2" disabled={working}>
-              <legend className="mb-2 text-sm font-medium text-ink">Category</legend>
+              <legend className="mb-2 text-sm font-medium text-ink">{t.newCase.category}</legend>
               {NEW_CASE_CATEGORIES.map((c) => {
                 const selectable = SELECTABLE_CATEGORIES.includes(c.slug)
                 return (
@@ -151,17 +142,26 @@ export function NewCaseSheet() {
                     )}
                   >
                     <input type="radio" name="category" value={c.slug} checked={category === c.slug} disabled={!selectable} onChange={() => setCategory(c.slug)} className="accent-ink" />
+                    {/* The category's name in the interface language first, the other language after it. */}
                     <span className="min-w-0 flex-1">
-                      {c.en} <span lang="ar" dir="rtl" className="text-ink-muted">· {c.ar}</span>
+                      {lang === "ar" ? (
+                        <>
+                          {c.ar} <span lang="en" dir="ltr" className="text-ink-muted">· {c.en}</span>
+                        </>
+                      ) : (
+                        <>
+                          {c.en} <span lang="ar" dir="rtl" className="text-ink-muted">· {c.ar}</span>
+                        </>
+                      )}
                     </span>
-                    {!selectable && <span className="text-[13px] whitespace-nowrap">No verified playbook yet</span>}
+                    {!selectable && <span className="text-[13px] whitespace-nowrap">{t.newCase.noPlaybook}</span>}
                   </label>
                 )
               })}
             </fieldset>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="case-note">Note (optional)</Label>
+              <Label htmlFor="case-note">{t.newCase.note}</Label>
               <textarea
                 id="case-note"
                 dir="auto"
@@ -175,7 +175,7 @@ export function NewCaseSheet() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-ink">Files</span>
+              <span className="text-sm font-medium text-ink">{t.newCase.files}</span>
               <div
                 onDragOver={(e) => {
                   e.preventDefault()
@@ -189,9 +189,9 @@ export function NewCaseSheet() {
                 )}
               >
                 <Upload aria-hidden className="size-5" />
-                <span>Drop JPG or PNG photos here</span>
+                <span>{t.newCase.drop}</span>
                 <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => inputRef.current?.click()}>
-                  Choose files
+                  {t.newCase.choose}
                 </Button>
                 <input
                   ref={inputRef}
@@ -200,14 +200,14 @@ export function NewCaseSheet() {
                   accept={ACCEPTED_MIME_TYPES.join(",")}
                   className="sr-only"
                   tabIndex={-1}
-                  aria-label="Choose files"
+                  aria-label={t.newCase.choose}
                   onChange={(e) => {
                     addFiles(e.target.files)
                     e.target.value = ""
                   }}
                 />
               </div>
-              <p className="text-[13px] text-ink-muted">Accepted: JPG, PNG (up to 20 MB each).</p>
+              <p className="text-[13px] text-ink-muted">{t.newCase.accepted}</p>
               {fileErrors.length > 0 && (
                 <ul className="text-[13px] text-danger">
                   {fileErrors.map((m) => (
@@ -223,7 +223,7 @@ export function NewCaseSheet() {
                       <span dir="auto" className="min-w-0 flex-1 truncate">
                         {f.name}
                       </span>
-                      <span className="text-[13px] text-ink-muted">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+                      <span className="text-[13px] text-ink-muted tabular-nums">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
                       <Button
                         type="button"
                         variant="ghost"
@@ -232,7 +232,7 @@ export function NewCaseSheet() {
                         onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
                       >
                         <X aria-hidden />
-                        <span className="sr-only">Remove {f.name}</span>
+                        <span className="sr-only">{t.newCase.remove(f.name)}</span>
                       </Button>
                     </li>
                   ))}
@@ -247,8 +247,8 @@ export function NewCaseSheet() {
                   {phase.message}
                 </p>
                 {phase.caseId && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => router.push(`/cases/${phase.caseId}`)}>
-                    Open the case
+                  <Button type="button" variant="outline" size="sm" onClick={() => router.push(`/workspace?case=${encodeURIComponent(phase.caseId ?? "")}`)}>
+                    {t.newCase.open}
                   </Button>
                 )}
               </div>
@@ -262,7 +262,7 @@ export function NewCaseSheet() {
               </Badge>
             )}
             <Button type="submit" disabled={working || phase.step === "error" && Boolean(phase.caseId)}>
-              Create case
+              {t.newCase.create}
             </Button>
           </SheetFooter>
         </form>

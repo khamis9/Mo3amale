@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Plan } from "../agent/plan.ts";
 import { fail, ok, type Result } from "../result.ts";
+import { caseWording } from "./wording.ts";
 
 export interface LiveStep {
   n: number;
@@ -30,7 +31,7 @@ export function toProgress(rows: { event_type: string; detail: Record<string, un
     .map((r) => ({
       n: Number(r.detail.n) || 0,
       tool: String(r.detail.tool ?? ""),
-      title: String(r.detail.title ?? r.detail.tool ?? "step"),
+      title: caseWording(String(r.detail.title ?? r.detail.tool ?? "step")),
       why: String(r.detail.why ?? ""),
       ok: r.detail.ok === true,
       planStep: typeof r.detail.planStep === "number" ? r.detail.planStep : null,

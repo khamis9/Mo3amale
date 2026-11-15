@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import type { Metadata } from "next"
 import { Logo } from "@/components/mo3amala/app-shell"
 import { BarryAvatar } from "@/components/mo3amala/barry-avatar"
@@ -16,7 +17,9 @@ export default function LoginPage() {
           <div className="w-full max-w-sm">
             <h1 className="text-[32px] leading-[1.15] font-bold tracking-[-0.02em] text-ink">Sign in</h1>
             <p className="mt-2 text-base text-ink-muted">Use the email and password from your office account.</p>
-            <LoginForm />
+            <Suspense>
+              <LoginForm />
+            </Suspense>
             {/* Barry's line for narrow screens, where his panel is hidden. */}
             <p className="mt-8 flex items-center gap-2 text-sm text-ink-muted lg:hidden">
               <BarryAvatar size="sm" className="size-6" decorative />

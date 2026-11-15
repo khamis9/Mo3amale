@@ -4,10 +4,12 @@ import { CircleAlert, CircleCheck } from "lucide-react"
 import { cn } from "cn"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { StepView } from "@/lib/agent/loop"
+import { useT } from "./i18n"
 
 /** What Barry did for a request, in order: the tool, his reason, and whether it worked. */
 export function BarrySteps({ steps }: { steps: StepView[] }) {
-  if (steps.length === 0) return <p className="text-sm text-ink-muted">Barry answered without using any tool.</p>
+  const { t } = useT()
+  if (steps.length === 0) return <p className="text-sm text-ink-muted">{t.chat.noTools}</p>
   return (
     <ol className="flex flex-col">
       {steps.map((s, i) => {
@@ -24,7 +26,7 @@ export function BarrySteps({ steps }: { steps: StepView[] }) {
               {s.why && <p dir="auto" className="mt-0.5 text-sm text-ink-muted">{s.why}</p>}
               {s.error && (
                 <p dir="auto" className="mt-1 text-[13px] break-words text-warn">
-                  Didn&apos;t work: {s.error}. Barry was told and carried on.
+                  {t.chat.didntWork(s.error)}
                 </p>
               )}
             </div>

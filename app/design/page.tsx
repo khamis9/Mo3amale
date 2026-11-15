@@ -80,7 +80,7 @@ function Panel({ label, children, className }: { label?: string; children: React
 
 export default function DesignPage() {
   return (
-    <AppShell breadcrumbs={[{ label: "Cases", href: "/cases" }, { label: "Design system" }]}>
+    <AppShell breadcrumbs={[{ label: "Workspace", href: "/workspace" }, { label: "Design system" }]}>
       <PageHeader
         title="Design system"
         description="Calm legal minimal, light mode only. Every Mo3amala component and variant, in English and Arabic. Names, documents and law citations on this page are fictional samples."

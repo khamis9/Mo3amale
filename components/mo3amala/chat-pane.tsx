@@ -1,7 +1,10 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+"use client"
 
-/** Placeholder: F5 fills this with the Ask Barry chat. Keep the name and the (caseId) prop. */
-export function ChatPane({ caseId }: { caseId: string }) {
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { CaseAsk } from "./ask-barry"
+
+/** The case workspace chat: the real Ask Barry, scoped to this case. The FAKE sample case has no database row to ask about. */
+export function ChatPane({ caseId, isFixture = false }: { caseId: string; isFixture?: boolean }) {
   return (
     <Card data-case-id={caseId} className="h-full">
       <CardHeader>
@@ -9,7 +12,7 @@ export function ChatPane({ caseId }: { caseId: string }) {
         <CardDescription>Questions about this file, answered with the page and article they rest on.</CardDescription>
       </CardHeader>
       <CardContent>
-        <p className="text-sm text-ink-muted">Not available yet.</p>
+        {isFixture ? <p className="text-sm text-ink-muted">Not available for the FAKE sample case.</p> : <CaseAsk caseId={caseId} />}
       </CardContent>
     </Card>
   )

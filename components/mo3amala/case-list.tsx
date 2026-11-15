@@ -109,7 +109,7 @@ export function CaseList() {
 function CaseRow({ item }: { item: CaseListItem }) {
   return (
     <Link
-      href={`/cases/${item.id}`}
+      href={`/workspace?case=${encodeURIComponent(item.id)}`}
       className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-paper md:grid-cols-[minmax(0,1fr)_minmax(0,200px)_auto]"
     >
       <div className="min-w-0">

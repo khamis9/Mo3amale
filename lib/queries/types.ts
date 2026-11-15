@@ -2,6 +2,7 @@
 // TODO(_types): replace with the generated types/supabase.ts once Yasser adds it.
 
 import type { CaseStatus } from "../case-status.ts";
+import type { RunPhase } from "./case-state.ts";
 
 export type CaseDecision = "READY" | "BLOCKED" | "NO_PLAYBOOK";
 export type CheckStatus = "pass" | "warn" | "fail";
@@ -71,6 +72,8 @@ export interface CaseListItem {
   playbook: PlaybookRef | null;
   status: CaseStatus;
   decision: CaseDecision | null;
+  /** The latest run's phase; absent when runs could not be read (e.g. the FAKE fixture). */
+  run?: RunPhase;
   documentCount: number;
   openIssues: number;
   updatedAt: string;

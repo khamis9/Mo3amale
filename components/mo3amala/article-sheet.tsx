@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { splitAtCitedText } from "@/lib/queries/brief-rules.ts"
 import type { BriefArticle, CitationRow } from "@/lib/queries/brief-types.ts"
+import { useT, type Dict } from "./i18n"
 import { UnverifiedNote } from "./unverified-note"
 
-function formatDay(iso: string | null): string | null {
+function formatDay(iso: string | null, lang: string): string | null {
   if (!iso) return null
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(lang === "ar" ? "ar-LB-u-nu-latn" : "en-GB", { day: "numeric", month: "short", year: "numeric" })
 }
 
 /** Only http(s) links from the database become clickable. */
@@ -34,27 +35,29 @@ function Highlighted({ text, cited }: { text: string; cited: string | null }) {
   )
 }
 
-export function articleLabel(article: BriefArticle | null): { source: string; locator: string } {
+/** How a cited article is named on a chip and in its sheet, in the interface language. */
+export function articleLabel(article: BriefArticle | null, t: Dict): { source: string; locator: string } {
   return {
-    source: article?.source?.title ?? article?.source_code ?? "Legal library",
-    locator: article ? `Art. ${article.article_no}` : "Article",
+    source: article?.source?.title ?? article?.source_code ?? t.article.library,
+    locator: article ? t.article.art(article.article_no) : t.article.article,
   }
 }
 
 /** The law article behind a citation: Arabic first, translations below, then where the text came from. */
 export function ArticleSheet({ citation, article, onClose }: { citation: CitationRow | null; article: BriefArticle | null; onClose: () => void }) {
-  const { source, locator } = articleLabel(article)
+  const { t, lang } = useT()
+  const { source, locator } = articleLabel(article, t)
   const cited = citation?.cited_text ?? null
   const src = article?.source ?? null
   const url = safeUrl(src?.source_url ?? null)
   const translations: { lang: string; label: string; text: string }[] = []
-  if (article?.text_fr) translations.push({ lang: "fr", label: "French", text: article.text_fr })
-  if (article?.text_en) translations.push({ lang: "en", label: "English", text: article.text_en })
+  if (article?.text_fr) translations.push({ lang: "fr", label: t.article.french, text: article.text_fr })
+  if (article?.text_en) translations.push({ lang: "en", label: t.article.english, text: article.text_en })
   const sourceFacts = [
-    ["Source", src?.title],
-    ["Number", src?.number],
-    ["Year", src?.year],
-    ["Retrieved", formatDay(src?.retrieved_at ?? null)],
+    [t.article.source, src?.title],
+    [t.article.number, src?.number],
+    [t.article.year, src?.year],
+    [t.article.retrieved, formatDay(src?.retrieved_at ?? null, lang)],
   ].filter((row): row is [string, string | number] => row[1] !== null && row[1] !== undefined && row[1] !== "")
 
   return (
@@ -66,17 +69,17 @@ export function ArticleSheet({ citation, article, onClose }: { citation: Citatio
           </SheetTitle>
           <SheetDescription asChild>
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Badge variant="lawyer">Law article</Badge>
-              {citation && <Badge variant={citation.verified ? "ok" : "warn"}>{citation.verified ? "Citation verified" : "Citation not verified"}</Badge>}
+              <Badge variant="lawyer">{t.article.badge}</Badge>
+              {citation && <Badge variant={citation.verified ? "ok" : "warn"}>{citation.verified ? t.citation.verified : t.citation.notVerified}</Badge>}
             </div>
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="space-y-6">
           {citation && !citation.verified && (
-            <UnverifiedNote>I couldn&apos;t verify this citation against the article, please check it</UnverifiedNote>
+            <UnverifiedNote>{t.citation.unverifiedArticle}</UnverifiedNote>
           )}
           {!article ? (
-            <p className="text-[15px] text-ink-muted">This article is not in the legal library, so its text cannot be shown.</p>
+            <p className="text-[15px] text-ink-muted">{t.article.notInLibrary}</p>
           ) : (
             <>
               {article.text_ar ? (
@@ -84,19 +87,19 @@ export function ArticleSheet({ citation, article, onClose }: { citation: Citatio
                   <Highlighted text={article.text_ar} cited={cited} />
                 </p>
               ) : (
-                <p className="text-[15px] text-ink-muted">No Arabic text is stored for this article.</p>
+                <p className="text-[15px] text-ink-muted">{t.article.noArabic}</p>
               )}
-              {translations.map((t) => (
-                <section key={t.lang} aria-label={`${t.label} translation`} className="border-t border-line pt-4">
-                  <h3 className="text-[13px] font-semibold text-ink-muted">{t.label} translation</h3>
-                  <p dir="ltr" lang={t.lang} className="mt-1 text-[15px] leading-7 text-ink">
-                    <Highlighted text={t.text} cited={cited} />
+              {translations.map((tr) => (
+                <section key={tr.lang} aria-label={t.article.translation(tr.label)} className="border-t border-line pt-4">
+                  <h3 className="text-[13px] font-semibold text-ink-muted">{t.article.translation(tr.label)}</h3>
+                  <p dir="ltr" lang={tr.lang} className="mt-1 text-[15px] leading-7 text-ink">
+                    <Highlighted text={tr.text} cited={cited} />
                   </p>
                 </section>
               ))}
-              <section aria-label="Source" className="rounded-lg bg-paper p-4">
+              <section aria-label={t.article.source} className="rounded-lg bg-paper p-4">
                 {sourceFacts.length === 0 ? (
-                  <p className="text-sm text-ink-muted">No source details are stored for this article.</p>
+                  <p className="text-sm text-ink-muted">{t.article.noSource}</p>
                 ) : (
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
                     {sourceFacts.map(([label, value]) => (
@@ -116,9 +119,9 @@ export function ArticleSheet({ citation, article, onClose }: { citation: Citatio
                     rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-lawyer underline underline-offset-2 hover:no-underline"
                   >
-                    Open the source
-                    <ExternalLink aria-hidden className="size-3.5" />
-                    <span className="sr-only">(opens in a new tab)</span>
+                    {t.article.openSource}
+                    <ExternalLink aria-hidden className="size-3.5 rtl:-scale-x-100" />
+                    <span className="sr-only">{t.article.newTab}</span>
                   </a>
                 )}
               </section>
@@ -127,7 +130,7 @@ export function ArticleSheet({ citation, article, onClose }: { citation: Citatio
         </SheetBody>
         <SheetFooter>
           <SheetClose asChild>
-            <Button variant="outline">Close</Button>
+            <Button variant="outline">{t.common.close}</Button>
           </SheetClose>
         </SheetFooter>
       </SheetContent>

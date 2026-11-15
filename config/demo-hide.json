@@ -1,0 +1,5 @@
+{
+  "_note": "Demo only: test artifacts hidden from the desk. Nothing is deleted.",
+  "refPrefixes": ["FAKE-VERIFY"],
+  "clientNames": ["FAKE evaluation client"]
+}
