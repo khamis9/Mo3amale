@@ -7,18 +7,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { paperStatus, slotValue, slotVerified, type Paper, type PaperReview, type PaperSlot } from "@/lib/drafts/paper.ts"
 import { UnverifiedNote } from "./unverified-note"
-
-const FROM_LABEL: Record<PaperSlot["from"], string> = {
-  documents: "From the documents",
-  case: "From the case",
-  lawyer: "For you to write",
-}
+import { useT } from "./i18n"
 
 function SlotText({ slot, review }: { slot: PaperSlot; review: PaperReview }) {
+  const { t } = useT()
   const value = slotValue(slot, review)
   if (value === null) {
     return (
-      <span aria-label={`${slot.label}: blank`} className="mx-0.5 inline-block min-w-24 border-b border-dashed border-line-strong text-transparent print:border-ink">
+      <span aria-label={t.paper.blank(slot.label)} className="mx-0.5 inline-block min-w-24 border-b border-dashed border-line-strong text-transparent print:border-ink">
         ………
       </span>
     )
@@ -29,13 +25,14 @@ function SlotText({ slot, review }: { slot: PaperSlot; review: PaperReview }) {
 
 /** The paper as it would print, fields highlighted until the lawyer verifies them. */
 function Sheet({ paper, review }: { paper: Paper; review: PaperReview }) {
+  const { t } = useT()
   const bySlot = new Map(paper.slots.map((s) => [s.key, s]))
   const rtl = paper.language === "ar"
   return (
     <article
       dir={rtl ? "rtl" : "ltr"}
       lang={paper.language}
-      aria-label={`Draft: ${paper.titleEn}`}
+      aria-label={t.paper.draft(rtl ? paper.title : paper.titleEn)}
       className="print-paper relative mx-auto flex aspect-[1/1.414] w-full max-w-[560px] flex-col gap-4 rounded-sm border border-line bg-surface px-10 py-12 text-[15px] leading-loose text-ink"
     >
       <p className="flex justify-between text-xs text-ink-muted">
@@ -70,29 +67,28 @@ export interface LegalPaperProps {
 
 /** The draft beside the fields the lawyer must verify or write. Printing unlocks when all are done. */
 export function LegalPaper({ paper, review, onReview }: LegalPaperProps) {
+  const { t } = useT()
   const status = paperStatus(paper, review)
   return (
     <div className="flex flex-col gap-4">
       {paper.origin === "generated" && (
-        <UnverifiedNote>Generated placeholder template, not one of the office&apos;s forms. Check the wording line by line.</UnverifiedNote>
+        <UnverifiedNote>{t.paper.generated}</UnverifiedNote>
       )}
       {paper.origin === "drafted" && (
-        <UnverifiedNote>Drafted by Barry from scratch, with no office template. Check the wording line by line; the facts in it come only from the documents.</UnverifiedNote>
+        <UnverifiedNote>{t.paper.drafted}</UnverifiedNote>
       )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Sheet paper={paper} review={review} />
 
-        <section aria-label="Fields to verify" className="flex flex-col gap-3">
+        <section aria-label={t.paper.fieldsLabel} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-ink">Your check</h3>
-              <p className="text-[13px] text-ink-muted">
-                {status.verified} of {status.total} fields verified{status.blank ? ` · ${status.blank} blank` : ""}. Only you can verify a field.
-              </p>
+              <h3 className="text-sm font-semibold text-ink">{t.paper.yourCheck}</h3>
+              <p className="text-[13px] text-ink-muted tabular-nums">{t.paper.status(status.verified, status.total, status.blank)}</p>
             </div>
             <Button onClick={() => window.print()} disabled={!status.ready}>
               <Printer aria-hidden />
-              Print or save as PDF
+              {t.paper.print}
             </Button>
           </div>
           <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]">
@@ -107,9 +103,9 @@ export function LegalPaper({ paper, review, onReview }: LegalPaperProps) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[13px] font-semibold text-ink">{slot.label}</span>
                     {verified ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-ok"><Check aria-hidden className="size-3.5" />Verified by you</span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-ok"><Check aria-hidden className="size-3.5" />{t.paper.verifiedByYou}</span>
                     ) : (
-                      <span className="text-xs text-ink-muted">{FROM_LABEL[slot.from]}</span>
+                      <span className="text-xs text-ink-muted">{t.paper.from[slot.from]}</span>
                     )}
                   </div>
                   {slot.value === null ? (
@@ -117,7 +113,7 @@ export function LegalPaper({ paper, review, onReview }: LegalPaperProps) {
                       <Input
                         id={`paper-${slot.key}`}
                         aria-label={slot.label}
-                        placeholder="Write it here"
+                        placeholder={t.paper.writeHere}
                         value={typeof review[slot.key] === "string" ? (review[slot.key] as string) : ""}
                         onChange={(e) => onReview(slot.key, e.target.value)}
                       />
@@ -130,12 +126,12 @@ export function LegalPaper({ paper, review, onReview }: LegalPaperProps) {
                         {verified ? (
                           <Button variant="ghost" size="sm" onClick={() => onReview(slot.key, null)}>
                             <Undo2 aria-hidden />
-                            Undo
+                            {t.paper.undo}
                           </Button>
                         ) : (
                           <Button variant="outline" size="sm" onClick={() => onReview(slot.key, true)}>
                             <Check aria-hidden />
-                            {slot.from === "documents" ? "Verify against the scan" : "Confirm"}
+                            {slot.from === "documents" ? t.paper.verifyScan : t.paper.confirm}
                           </Button>
                         )}
                       </span>

@@ -1,6 +1,9 @@
+"use client"
+
 import type { ReactNode } from "react"
 import { cn } from "cn"
 import { BarryAvatar } from "./barry-avatar"
+import { useT } from "./i18n"
 
 export interface BarryStatusLineProps {
   /** Live text, e.g. "Reading document 3 of 6..." (Arabic allowed). */
@@ -12,6 +15,7 @@ export interface BarryStatusLineProps {
 
 /** Barry's live status. Announced politely to screen readers. */
 export function BarryStatusLine({ children, active = true, className }: BarryStatusLineProps) {
+  const { t } = useT()
   return (
     <div
       role="status"
@@ -22,7 +26,7 @@ export function BarryStatusLine({ children, active = true, className }: BarrySta
       )}
     >
       <BarryAvatar size="sm" className="size-6" state={active ? "reading" : "idle"} decorative />
-      <span className="font-bold">Barry</span>
+      <span className="font-bold">{t.barry}</span>
       <span dir="auto" className="min-w-0 truncate">
         {children}
       </span>

@@ -7,9 +7,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fail, ok, type Result } from "../result.ts";
 import { FIXTURE_DETAIL, FIXTURE_LIST_ITEM, fixturesEnabled } from "./fixture.ts";
+import { runPhaseOf } from "./case-state.ts";
 import { humanize, summarizeChecks } from "./derive.ts";
 import type {
   AgentEventRow,
+  CaseDecision,
   CaseDetail,
   CaseListItem,
   CaseRow,
@@ -76,6 +78,33 @@ async function optionalRows<T>(query: PromiseLike<{ data: unknown; error: DbErro
   return ok((data ?? []) as T[]);
 }
 
+interface ListBrief {
+  case_id: string;
+  decision: string | null;
+}
+
+interface ListRun {
+  case_id: string;
+  started_at: string;
+  ended_at: string | null;
+  run_status: string | null;
+}
+
+const DECISIONS: readonly string[] = ["READY", "BLOCKED", "NO_PLAYBOOK"] satisfies CaseDecision[];
+
+function firstPerCase<T extends { case_id: string }>(rows: T[]): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const r of rows) if (!out.has(r.case_id)) out.set(r.case_id, r);
+  return out;
+}
+
+/** The latest brief's decision per case; a value outside the known decisions counts as none. */
+function latestDecisions(rows: ListBrief[]): Map<string, CaseDecision> {
+  const out = new Map<string, CaseDecision>();
+  for (const [caseId, b] of firstPerCase(rows)) if (b.decision && DECISIONS.includes(b.decision)) out.set(caseId, b.decision as CaseDecision);
+  return out;
+}
+
 /** All cases visible to the user, newest first, with document and open-issue counts. */
 export async function listCases(supabase: SupabaseClient): Promise<Result<CaseListItem[]>> {
   const { data, error } = await supabase
@@ -91,12 +120,18 @@ export async function listCases(supabase: SupabaseClient): Promise<Result<CaseLi
   const rows = (data ?? []) as unknown as (CaseRow & { documents: { count: number }[] | null })[];
   if (rows.length === 0) return ok(fixturesEnabled() ? [FIXTURE_LIST_ITEM] : []);
 
-  const [checks, exceptions] = await Promise.all([
+  const [checks, exceptions, briefs, runs] = await Promise.all([
     optionalRows<CheckRow>(supabase.from("checks").select("id, case_id, status")),
     optionalRows<ExceptionRow>(supabase.from("exceptions").select("case_id, check_id, route, status")),
+    // Newest first, so the first row seen per case is its latest.
+    optionalRows<ListBrief>(supabase.from("briefs").select("case_id, decision:body->>decision").order("version", { ascending: false })),
+    optionalRows<ListRun>(supabase.from("runs").select("case_id, started_at, ended_at, run_status").order("started_at", { ascending: false })),
   ]);
   if (!checks.ok) return checks;
   if (!exceptions.ok) return exceptions;
+  // The desk still lists cases when briefs or runs cannot be read; states then fall back to the case status.
+  const decisions = briefs.ok ? latestDecisions(briefs.value) : new Map<string, CaseDecision>();
+  const latestRuns = runs.ok ? firstPerCase(runs.value) : null;
 
   return ok(
     rows.map((r) => {
@@ -111,7 +146,8 @@ export async function listCases(supabase: SupabaseClient): Promise<Result<CaseLi
         subjectLine: r.summary ?? "",
         playbook: playbookOf(r),
         status: r.status,
-        decision: null,
+        decision: decisions.get(r.id) ?? null,
+        run: latestRuns ? runPhaseOf(latestRuns.get(r.id) ?? null) : undefined,
         documentCount: r.documents?.[0]?.count ?? 0,
         openIssues: summary.needAttention,
         updatedAt: r.updated_at,

@@ -6,9 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { getBrowserSupabase } from "@/app/_lib/supabase-browser"
 import { createDocumentUrl } from "@/lib/queries/cases.ts"
-import { humanize } from "@/lib/queries/derive.ts"
 import type { CitationBbox } from "@/lib/queries/brief-types.ts"
 import type { DocumentRow } from "@/lib/queries/types.ts"
+import { useT } from "./i18n"
 import { UnverifiedNote } from "./unverified-note"
 
 /** Where a citation points inside the document. */
@@ -30,21 +30,22 @@ function isPdf(doc: DocumentRow): boolean {
  * With `cited`, it opens at the cited page and marks the cited region when a bbox exists.
  */
 export function DocumentPreviewSheet({ doc, cited, onClose }: { doc: DocumentRow | null; cited?: CitedRegion | null; onClose: () => void }) {
-  const kind = doc?.doc_type ? humanize(doc.doc_type) : "Document"
+  const { t, docKind } = useT()
+  const kind = doc?.doc_type ? docKind(doc.doc_type) : t.common.document
   return (
     <Sheet open={doc !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle dir="auto">{doc?.normalized_name}</SheetTitle>
-          <SheetDescription>{cited?.page ? `${kind} · page ${cited.page}` : kind}</SheetDescription>
+          <SheetDescription>{cited?.page ? t.preview.page(kind, cited.page) : kind}</SheetDescription>
         </SheetHeader>
         <SheetBody>
           {cited && (
             <div className="mb-4 space-y-3">
-              {!cited.verified && <UnverifiedNote>I couldn&apos;t verify this citation against the document, please check it</UnverifiedNote>}
+              {!cited.verified && <UnverifiedNote>{t.citation.unverifiedDocument}</UnverifiedNote>}
               {cited.text && (
                 <figure>
-                  <figcaption className="text-[13px] text-ink-muted">Cited by Barry{cited.page ? ` on page ${cited.page}` : ""}</figcaption>
+                  <figcaption className="text-[13px] text-ink-muted">{t.preview.citedBy(cited.page ?? null)}</figcaption>
                   <blockquote dir="auto" className="mt-1 border-s-2 border-line-strong ps-4 text-[15px] text-ink">
                     {cited.text}
                   </blockquote>
@@ -56,7 +57,7 @@ export function DocumentPreviewSheet({ doc, cited, onClose }: { doc: DocumentRow
         </SheetBody>
         <SheetFooter>
           <SheetClose asChild>
-            <Button variant="outline">Close</Button>
+            <Button variant="outline">{t.common.close}</Button>
           </SheetClose>
         </SheetFooter>
       </SheetContent>
@@ -65,6 +66,7 @@ export function DocumentPreviewSheet({ doc, cited, onClose }: { doc: DocumentRow
 }
 
 function PreviewBody({ doc, cited }: { doc: DocumentRow; cited: CitedRegion | null }) {
+  const { t } = useT()
   const [attempt, setAttempt] = useState(0)
   const [preview, setPreview] = useState<Preview>(doc.storage_path ? { status: "loading" } : { status: "none" })
 
@@ -86,12 +88,12 @@ function PreviewBody({ doc, cited }: { doc: DocumentRow; cited: CitedRegion | nu
     }
   }, [doc.storage_path, attempt])
 
-  if (preview.status === "loading") return <Skeleton role="status" aria-label="Loading preview" className="h-[60vh] w-full" />
+  if (preview.status === "loading") return <Skeleton role="status" aria-label={t.preview.loading} className="h-[60vh] w-full" />
   if (preview.status === "none") {
     return (
       <p className="text-[15px] text-ink-muted">
-        No preview is available for this document (demo data has no file).
-        {cited?.page ? ` The citation points to page ${cited.page}.` : ""}
+        {t.preview.none}
+        {cited?.page ? t.preview.pointsTo(cited.page) : ""}
       </p>
     )
   }
@@ -99,7 +101,7 @@ function PreviewBody({ doc, cited }: { doc: DocumentRow; cited: CitedRegion | nu
     return (
       <div className="flex flex-col items-start gap-3">
         <p role="alert" className="text-[15px] text-danger">
-          The preview could not be opened. {preview.message}
+          {t.preview.error} {preview.message}
         </p>
         <Button
           variant="outline"
@@ -108,7 +110,7 @@ function PreviewBody({ doc, cited }: { doc: DocumentRow; cited: CitedRegion | nu
             setAttempt((n) => n + 1)
           }}
         >
-          Try again
+          {t.common.tryAgain}
         </Button>
       </div>
     )

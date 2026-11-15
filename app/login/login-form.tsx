@@ -26,7 +26,7 @@ function describeAuthError(error: AuthError): string {
 
 /** Only same-site paths: "//host" and "/\\host" would leave the site. */
 function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/cases"
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/workspace"
 }
 
 export function LoginForm() {

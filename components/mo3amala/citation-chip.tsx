@@ -1,7 +1,10 @@
+"use client"
+
 import type { ComponentProps } from "react"
 import Link from "next/link"
 import { FileText, Scale } from "lucide-react"
 import { cn } from "cn"
+import { useT } from "./i18n"
 
 export type CitationKind = "document" | "article"
 
@@ -21,11 +24,12 @@ const chip =
   "inline-flex h-8 max-w-full items-center gap-1.5 rounded-md border border-ink/15 bg-surface ps-2 pe-2.5 text-sm text-ink transition-colors hover:border-ink/45 hover:bg-paper"
 
 function ChipContent({ kind, source, locator }: Omit<BaseProps, "className">) {
+  const { t } = useT()
   const Icon = kind === "document" ? FileText : Scale
   return (
     <>
       <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />
-      <span className="sr-only">{kind === "document" ? "Open document: " : "Open law article: "}</span>
+      <span className="sr-only">{kind === "document" ? t.citation.openDocument : t.citation.openArticle} </span>
       <span dir="auto" className="min-w-0 truncate">
         {kind === "article" ? (
           <>

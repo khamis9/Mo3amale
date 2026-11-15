@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AskSummary } from "../agent/loop.ts";
 import { fail, ok, type Result } from "../result.ts";
 import { isMissingTable } from "./cases.ts";
+import { caseWording } from "./wording.ts";
 
 export interface ThreadMessage {
   id: string;
@@ -36,7 +37,7 @@ function answerOf(id: string, body: string, detail: Record<string, unknown>): As
     runId: typeof d.runId === "string" ? d.runId : id,
     answer: body,
     citations: Array.isArray(d.citations) ? d.citations : [],
-    steps: Array.isArray(d.steps) ? d.steps : [],
+    steps: Array.isArray(d.steps) ? d.steps.map((s) => ({ ...s, title: caseWording(String(s.title ?? "")) })) : [],
     artifacts: Array.isArray(d.artifacts) ? d.artifacts : [],
     stopped: d.stopped === "step_limit" ? "step_limit" : "answered",
     usage: d.usage ?? { tokensIn: 0, tokensOut: 0, costUsd: 0 },
