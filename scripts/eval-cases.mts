@@ -78,7 +78,8 @@ if (!live) {
       calls: usage.length,
       tokensIn: usage.reduce((n, u) => n + u.tokensIn, 0),
       tokensOut: usage.reduce((n, u) => n + u.tokensOut, 0),
-      costUsd: usage.reduce((n, u) => n + u.costUsd, 0),
+      // Unknown if any call had no known price: never counted as zero (rule 4).
+      costUsd: usage.some((u) => u.costUsd === null) ? null : usage.reduce((n, u) => n + (u.costUsd ?? 0), 0),
       minutes: (Date.now() - started) / 60000,
     };
     if (!r.ok) {

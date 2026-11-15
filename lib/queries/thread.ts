@@ -4,6 +4,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AskSummary } from "../agent/loop.ts";
+import { OUTCOMES } from "../agent/outcome.ts";
 import { fail, ok, type Result } from "../result.ts";
 import { isMissingTable } from "./cases.ts";
 
@@ -39,6 +40,7 @@ function answerOf(id: string, body: string, detail: Record<string, unknown>): As
     steps: Array.isArray(d.steps) ? d.steps : [],
     artifacts: Array.isArray(d.artifacts) ? d.artifacts : [],
     stopped: d.stopped === "step_limit" ? "step_limit" : "answered",
+    outcome: typeof d.outcome === "string" && (OUTCOMES as readonly string[]).includes(d.outcome) ? d.outcome : null,
     usage: d.usage ?? { tokensIn: 0, tokensOut: 0, costUsd: 0 },
   };
 }

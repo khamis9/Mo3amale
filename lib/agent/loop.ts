@@ -7,14 +7,18 @@ import { generateJson } from "../llm/generate-json.ts";
 import { LLM_ERROR_CODES } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
 import { checkCitations, DecisionSchema, type CheckedCitation } from "./answer.ts";
+import { writeBarryBrief } from "./barry-brief.ts";
+import type { Screening } from "./guard.ts";
 import { recall, RECALL_MESSAGES } from "./memory.ts";
 import { advancePlan, closePlan, showPlan } from "./plan.ts";
 import { attempt, createMeteredClient } from "./meter.ts";
+import { intakeOutcome, statusAfter, type Outcome } from "./outcome.ts";
 import { RUNNABLE_STATUSES, type PipelineDeps } from "./pipeline.ts";
-import { AGENT_SYSTEM, buildAgentPrompt, caseHeader, type AgentStep } from "./prompts.ts";
+import { AGENT_SYSTEM, buildAgentPrompt, caseHeader, QA_NOTE, type AgentStep } from "./prompts.ts";
+import { runStatusFor } from "./run-status.ts";
 import type { RunContext } from "./stages/types.ts";
-import { TOOLS } from "./tools/catalog.ts";
-import type { Artifact, Tool } from "./tools/types.ts";
+import { READ_ONLY_TOOLS, TOOL_GROUPS, TOOLS } from "./tools/catalog.ts";
+import type { Artifact, Tool, ToolGroup } from "./tools/types.ts";
 import { categoryOf, createWorkspace, type Workspace } from "./workspace.ts";
 
 /** Longest request accepted: a lawyer's instruction, not a document. */
@@ -39,14 +43,24 @@ export interface AskSummary {
   artifacts: Artifact[];
   /** "step_limit" = the model was still calling tools when it ran out of steps. */
   stopped: "answered" | "step_limit";
-  usage: { tokensIn: number; tokensOut: number; costUsd: number };
+  /** Intake runs only: the case decision code derived from the checks (null for a plain request). */
+  outcome: Outcome | null;
+  usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
 }
 
 export interface AskDeps extends PipelineDeps {
-  tools?: readonly Tool[]; // defaults to TOOLS; tests pass their own
+  /** "Run Barry": the case moves to REVIEWING first and, after the answer, to the status code derives
+   *  from the checks (intakeOutcome). A plain request never moves the case. */
+  intake?: boolean;
+  /** "qa": a staff question, answered by the qa model with read-only tools (it can't change the case).
+   *  "work" (default): Barry's case work on the agent model, with every tool. */
+  mode?: "work" | "qa";
+  tools?: readonly Tool[]; // defaults to TOOLS (READ_ONLY_TOOLS for qa); tests pass their own
+  toolGroups?: readonly ToolGroup[]; // defaults to TOOL_GROUPS
   today?: string; // YYYY-MM-DD; defaults to the current date
   askedBy?: string | null; // the signed-in paralegal's user id, kept on their message
   transcriptCache?: Map<string, string>; // defaults to the process-wide one; tests pass their own
+  screeningCache?: Map<string, Screening>; // likewise for Prompt Guard results
 }
 
 const STEP_LIMIT_ANSWER = "I couldn't finish this within my step limit. What I gathered is in the steps of this run; please narrow the request or ask again.";
@@ -78,15 +92,20 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
   const startedAt = Date.now();
 
   const ctx: RunContext = { config, llm: client, loadDocumentBytes: (d) => store.loadDocumentBytes(d) };
-  const workspace = createWorkspace({ case: record, documents, results: {} }, ctx, store, { caseId, runId }, memory.value, deps.transcriptCache);
+  const workspace = createWorkspace({ case: record, documents, results: {} }, ctx, store, { caseId, runId }, memory.value, deps.transcriptCache, deps.screeningCache);
   const today = deps.today ?? new Date().toISOString().slice(0, 10);
   const steps: AgentStep[] = [];
   const artifacts = new Map<Artifact["kind"], Artifact>();
-  const tools = deps.tools ?? TOOLS;
+  const qa = deps.mode === "qa" && !deps.intake;
+  const tools = deps.tools ?? (qa ? READ_ONLY_TOOLS : TOOLS);
   const result = await attempt(async () => {
+    if (deps.intake && record.status !== "REVIEWING") {
+      const moved = await store.advanceStatus(caseId, "REVIEWING");
+      if (!moved.ok) return moved;
+    }
     const asked = await store.saveMessage(caseId, runId, { role: "lawyer", body: task, detail: {}, authorId: deps.askedBy ?? null });
     if (!asked.ok) return fail(`could not save the request: ${asked.error}`);
-    return loop(task, tools, steps, artifacts, workspace, { ...deps, today }, client);
+    return loop(task, tools, steps, artifacts, workspace, { ...deps, today, qa }, client);
   });
   const titles = new Map(tools.map((t) => [t.name, t.title]));
 
@@ -103,22 +122,35 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
           error: s.result.ok ? null : s.result.error,
         })),
         artifacts: [...artifacts.values()],
+        // Code decides an intake's outcome from what the checks found, whatever Barry's answer says.
+        outcome: deps.intake ? intakeOutcome(workspace.state.results, workspace.checklist) : null,
         usage: { ...meter.usage },
       })
     : result;
+  if (summary.ok && deps.intake) {
+    // The case page's brief always matches the run: code writes it from the run's work.
+    const brief = await attempt(() => writeBarryBrief(workspace, today));
+    if (!brief.ok) summary = fail(`Barry answered, but the brief could not be saved: ${brief.error}`);
+  }
   if (summary.ok) {
-    const { answer, citations, steps: shown, artifacts: made, stopped, usage } = summary.value;
+    const { answer, citations, steps: shown, artifacts: made, stopped, outcome, usage } = summary.value;
     // detail is everything the workspace needs to show this answer again later.
     const saved = await attempt(() =>
-      store.saveMessage(caseId, runId, { role: "barry", body: answer, detail: { runId, steps: shown, citations, artifacts: made, stopped, usage }, authorId: null }),
+      store.saveMessage(caseId, runId, { role: "barry", body: answer, detail: { runId, steps: shown, citations, artifacts: made, stopped, outcome, usage }, authorId: null }),
     );
     if (!saved.ok) summary = fail(`Barry answered, but the answer could not be saved: ${saved.error}`);
+  }
+  const next = summary.ok && summary.value.outcome ? statusAfter(summary.value.outcome) : null;
+  if (next) {
+    const moved = await attempt(() => store.advanceStatus(caseId, next));
+    if (!moved.ok) summary = fail(`Barry answered, but the case status could not be updated: ${moved.error}`);
   }
   if (!summary.ok) {
     const error = summary.error;
     await attempt(() => store.audit(caseId, "barry_failed", { runId, stage: workspace.running() ?? "loop", error }));
   } else {
-    await attempt(() => store.audit(caseId, "barry_answered", { runId, steps: summary.value.steps.length, stopped: summary.value.stopped }));
+    const { steps: done, stopped, outcome } = summary.value;
+    await attempt(() => store.audit(caseId, "barry_answered", { runId, steps: done.length, stopped, ...(outcome ? { outcome } : {}) }));
   }
 
   const category = categoryOf(workspace.state);
@@ -127,20 +159,22 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
     store.finishRun(runId, {
       ...meter.usage,
       minutes: (Date.now() - startedAt) / 60000,
-      status: summary.ok ? "review_required" : "failed", // an answer is always for a human to review
+      // An answer is always for a human to review; an intake that found something missing needs clarification.
+      status: !summary.ok ? "failed" : summary.value.outcome ? runStatusFor({ ok: true, outcome: summary.value.outcome }) : "review_required",
       usageStatus: meter.usageStatus(),
       configVersion: playbook ? `${playbook.key}@${playbook.version}` : null,
       result: summary.ok
         ? {
-            kind: "ask",
+            kind: deps.intake ? "intake" : qa ? "qa" : "ask",
             request: task,
             stopped: summary.value.stopped,
+            outcome: summary.value.outcome,
             steps: summary.value.steps.map((s) => ({ tool: s.tool, ok: s.ok })),
             artifacts: summary.value.artifacts.map((a) => a.kind),
             answer: summary.value.answer,
             citations: { total: summary.value.citations.length, verified: summary.value.citations.filter((c) => c.verified).length },
           }
-        : { kind: "ask", request: task, error: summary.error, steps: steps.map((s) => ({ tool: s.tool, ok: s.result.ok })) },
+        : { kind: deps.intake ? "intake" : qa ? "qa" : "ask", request: task, error: summary.error, steps: steps.map((s) => ({ tool: s.tool, ok: s.result.ok })) },
     }),
   );
   if (!finished.ok) {
@@ -151,6 +185,12 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
 }
 
 type LoopResult = Pick<AskSummary, "answer" | "citations" | "stopped">;
+
+/** The tool-call budget: intake takes a whole case in, so it may have its own (config, never code). */
+function stepBudget(agent: AskDeps["config"]["pipeline"]["agent"], intake: boolean, qa: boolean): number {
+  if (intake) return agent.intake_max_steps ?? agent.max_steps;
+  return qa ? (agent.qa_max_steps ?? agent.max_steps) : agent.max_steps;
+}
 const INVALID = "(invalid answer)";
 
 /** The steps themselves. Tool errors and malformed answers go back to the model to correct; outages fail the run. */
@@ -160,10 +200,11 @@ async function loop(
   steps: AgentStep[],
   artifacts: Map<Artifact["kind"], Artifact>,
   workspace: Workspace,
-  deps: AskDeps & { today: string },
+  deps: AskDeps & { today: string; qa: boolean },
   client: RunContext["llm"],
 ): Promise<Result<LoopResult>> {
-  const maxSteps = deps.config.pipeline.agent.max_steps;
+  const maxSteps = stepBudget(deps.config.pipeline.agent, deps.intake === true, deps.qa);
+  const groups = deps.toolGroups ?? TOOL_GROUPS;
   const byName = new Map(tools.map((t) => [t.name, t]));
   const toolCtx = { workspace, config: deps.config, today: deps.today };
   const titles = new Map(tools.map((t) => [t.name, t.title]));
@@ -179,7 +220,7 @@ async function loop(
     const left = maxSteps - used;
     const decision = await generateJson(
       client,
-      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, caseHeader(workspace.state.case, workspace.state.documents), recall(workspace.memory), showPlan(workspace.plan), [...tools], steps, left) },
+      { task: deps.qa ? "qa" : "agent", system: deps.qa ? `${AGENT_SYSTEM}\n${QA_NOTE}` : AGENT_SYSTEM, prompt: buildAgentPrompt(request, caseHeader(workspace.state.case, workspace.state.documents), recall(workspace.memory), showPlan(workspace.plan), [...tools], steps, left, groups) },
       DecisionSchema,
     );
     if (!decision.ok && decision.code !== LLM_ERROR_CODES.badAnswer) return decision; // outage, refusal, truncation
@@ -213,7 +254,7 @@ async function loop(
     const input = tool.input.safeParse(d.input);
     if (!input.success) {
       const issues = input.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ");
-      steps.push({ tool: d.tool, why: d.why, planStep: d.plan_step, input: d.input, result: { ok: false, error: `bad input (${issues}). Example: ${JSON.stringify(tool.inputExample)}` } });
+      steps.push({ tool: d.tool, why: d.why, planStep: d.plan_step, input: d.input, result: { ok: false, error: `bad input (${issues}). ${tool.name}: ${tool.description} Example: ${JSON.stringify(tool.inputExample)}` } });
       await reportStep(steps[steps.length - 1]);
       continue;
     }

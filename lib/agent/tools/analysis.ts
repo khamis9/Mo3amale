@@ -54,6 +54,7 @@ export const getPlaybook = defineTool({
 export const checkRequirements = defineTool({
   name: "check_requirements",
   title: "Checked the file against the office playbook",
+  summary: "Checks the file against the office playbook: missing documents and fields, and who must act.",
   description: "Checks the file against the office playbook: missing documents, missing or disagreeing fields, and who must act on each. Needs an office playbook with requirements; otherwise use build_checklist.",
   inputExample: {},
   input: NoInput,
@@ -84,6 +85,7 @@ export const checkRequirements = defineTool({
 export const buildChecklistTool = defineTool({
   name: "build_checklist",
   title: "Worked out what this matter requires",
+  summary: "Write your own checklist of what this matter needs (documents, facts, steps), each with why.",
   description: "Write your own checklist for this matter from your knowledge of Lebanese law and practice: the documents, facts and steps it needs, each with why. Give an article_id only if search_law returned it. Use it whenever there is no usable office playbook, then assess the file with check_against.",
   inputExample: {
     matter: "Inheritance deed for a deceased Lebanese citizen",
@@ -114,7 +116,7 @@ export const buildChecklistTool = defineTool({
 export const checkAgainst = defineTool({
   name: "check_against",
   title: "Checked the file against the checklist",
-  summary: "Mark each checklist item (r1, r2...) met, missing or unclear; for met, quote the proof exactly from read_document.",
+  summary: "Mark each checklist item (r1, r2...) met, missing or unclear; for met, quote the proof exactly.",
   description: "Assess each item of your checklist as met, missing or unclear. For 'met', quote the words that prove it, copied exactly from read_document. Code checks every quote: a 'met' without a quote found in the document becomes 'unclear'.",
   inputExample: { results: [{ item: "r1", status: "met", evidence: [{ document_id: "<id>", quote: "<exact words>" }], note: "" }] },
   input: AssessmentInputSchema,

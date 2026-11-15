@@ -5,8 +5,8 @@ const SIZES = { sm: 20, md: 32, lg: 48, xl: 72, hero: 128 } as const
 
 export interface BarryAvatarProps {
   size?: keyof typeof SIZES
-  /** idle = slow blink + occasional wave; reading = eyes look side to side + green scan line. */
-  state?: "idle" | "reading"
+  /** idle = slow blink + occasional wave; reading = eyes look side to side + green scan line; asleep = eyes closed, still. */
+  state?: "idle" | "reading" | "asleep"
   /** Hide from assistive tech when a visible "Barry" label sits next to it. */
   decorative?: boolean
   className?: string
@@ -22,6 +22,7 @@ export function BarryAvatar({ size = "md", state = "idle", decorative = false, c
   const px = SIZES[size]
   const clipId = useId()
   const reading = state === "reading"
+  const asleep = state === "asleep"
   const box = "[transform-box:fill-box] origin-center"
 
   return (
@@ -32,7 +33,7 @@ export function BarryAvatar({ size = "md", state = "idle", decorative = false, c
       className={cn("shrink-0", className)}
       role={decorative ? undefined : "img"}
       aria-hidden={decorative || undefined}
-      aria-label={decorative ? undefined : reading ? "Barry is reading" : "Barry"}
+      aria-label={decorative ? undefined : reading ? "Barry is reading" : asleep ? "Barry is asleep" : "Barry"}
       focusable="false"
       fill="none"
       stroke="var(--ink)"
@@ -55,7 +56,7 @@ export function BarryAvatar({ size = "md", state = "idle", decorative = false, c
       <path d="M14 38c-5 0-8-6-7-14" />
       <circle cx="7" cy="22" r="3" fill="var(--surface)" />
       {/* right arm, raised (waves when idle) */}
-      <g className={cn("[transform-origin:50px_38px]", !reading && "motion-safe:animate-barry-wave")}>
+      <g className={cn("[transform-origin:50px_38px]", state === "idle" && "motion-safe:animate-barry-wave")}>
         <path d="M50 38c5 0 8-6 7-14" />
         <circle cx="57" cy="22" r="3" fill="var(--surface)" />
       </g>
@@ -66,11 +67,15 @@ export function BarryAvatar({ size = "md", state = "idle", decorative = false, c
 
       {/* eyebrows */}
       <path d="M20 22.5q3.5-3 7 0M37 22.5q3.5-3 7 0" strokeWidth="1.8" />
-      {/* eyes: look side to side when reading; slow blink always */}
-      <g className={reading ? "motion-safe:animate-barry-read" : undefined}>
-        <circle cx="24" cy="29" r="2.6" fill="var(--ink)" stroke="none" className={cn(box, "motion-safe:animate-barry-eyes")} />
-        <circle cx="40" cy="29" r="2.6" fill="var(--ink)" stroke="none" className={cn(box, "motion-safe:animate-barry-eyes")} />
-      </g>
+      {/* eyes: closed when asleep; look side to side when reading; slow blink otherwise */}
+      {asleep ? (
+        <path d="M21 29.5q3 2.4 6 0M37 29.5q3 2.4 6 0" strokeWidth="1.8" />
+      ) : (
+        <g className={reading ? "motion-safe:animate-barry-read" : undefined}>
+          <circle cx="24" cy="29" r="2.6" fill="var(--ink)" stroke="none" className={cn(box, "motion-safe:animate-barry-eyes")} />
+          <circle cx="40" cy="29" r="2.6" fill="var(--ink)" stroke="none" className={cn(box, "motion-safe:animate-barry-eyes")} />
+        </g>
+      )}
       {/* smile */}
       <path d="M27.5 36q4.5 4 9 0" strokeWidth="1.8" />
 

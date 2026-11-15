@@ -18,6 +18,7 @@ function kindOf(requirement: string, i: number): string {
 export const proposePlaybook = defineTool({
   name: "propose_playbook",
   title: "Proposed an office playbook",
+  summary: "Turn your checklist into a proposed office playbook for this kind of matter, for the lawyer.",
   description:
     "Turn the checklist you built for this matter into a proposed office playbook for this kind of matter, so next time the office has a standard. Only for a matter type the office has no playbook for. The lawyer approves it; until then it changes nothing.",
   inputExample: { slug: "heirs_property_sale", name_en: "Sale of a property by the heirs", name_ar: "بيع عقار ورثة", description: "One sentence on what this matter is." },

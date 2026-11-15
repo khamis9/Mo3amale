@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideOutcome } from "../../../lib/agent/outcome.ts";
+import type { Checklist } from "../../../lib/agent/checklist.ts";
+import { decideOutcome, intakeOutcome, statusAfter } from "../../../lib/agent/outcome.ts";
 import type { StageResults, StageStatus } from "../../../lib/agent/stages/types.ts";
 
 const classify = (category: string): StageResults["classify"] => ({
@@ -86,4 +87,36 @@ test("a resolution from a stub investigation counts for nothing", () => {
     decideOutcome({ classify: classify("alpha"), extract: extract("done"), check: check("done", ["fail"]), investigate: investigate("stub", ["required_field:k0"]) }),
     "BLOCKED",
   );
+});
+
+// Intake: Barry's own checklist can only make the decision stricter (CLAUDE.md rule 5).
+const checklist = (...statuses: ("met" | "missing" | "unclear" | "not_assessed")[]): Checklist => ({
+  matter: "FAKE matter",
+  basis: "judgment",
+  items: statuses.map((status, i) => ({ id: `r${i + 1}`, requirement: `FAKE item ${i + 1}`, kind: "document", why: "FAKE", legal: null, status, evidence: [], note: "" })),
+});
+const ready: StageResults = { classify: classify("alpha"), extract: extract("done"), check: check("done", ["pass"]) };
+
+test("intake: a missing checklist item blocks the case, even with no playbook", () => {
+  assert.equal(intakeOutcome({}, checklist("met", "missing")), "BLOCKED");
+  assert.equal(intakeOutcome(ready, checklist("missing")), "BLOCKED");
+});
+
+test("intake: Barry's checklist alone never makes a case READY", () => {
+  assert.equal(intakeOutcome({}, checklist("met", "met")), "NO_CATEGORY");
+  assert.equal(intakeOutcome({ classify: classify("unknown") }, checklist("met")), "NO_CATEGORY");
+});
+
+test("intake: a READY playbook decision is held back by anything in the checklist not met", () => {
+  assert.equal(intakeOutcome(ready, null), "READY");
+  assert.equal(intakeOutcome(ready, checklist("met")), "READY");
+  assert.equal(intakeOutcome(ready, checklist("met", "unclear")), "UNDETERMINED");
+  assert.equal(intakeOutcome(ready, checklist("not_assessed")), "UNDETERMINED");
+});
+
+test("statusAfter: READY drafts, BLOCKED asks for clarification, the rest stay in review", () => {
+  assert.equal(statusAfter("READY"), "READY_TO_DRAFT");
+  assert.equal(statusAfter("BLOCKED"), "NEEDS_CLARIFICATION");
+  assert.equal(statusAfter("UNDETERMINED"), null);
+  assert.equal(statusAfter("NO_CATEGORY"), null);
 });

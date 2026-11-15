@@ -31,7 +31,7 @@ export function createGroqProvider(opts: ChatDeps & { env?: Env } = {}): LlmProv
         (a) => !(GROQ_MIME_TYPES as readonly string[]).includes(a.mimeType),
       );
       if (unsupported) return fail(`groq: cannot read ${unsupported.mimeType}`, LLM_ERROR_CODES.rejectedInput);
-      return postChat({ name: "groq", url: GROQ_CHAT_URL, apiKey: key, timeoutMs: TIMEOUT_MS }, call, req, opts);
+      return postChat({ name: "groq", url: GROQ_CHAT_URL, apiKey: key, timeoutMs: TIMEOUT_MS, thinkingParam: "reasoning_effort" }, call, req, opts);
     },
   };
 }

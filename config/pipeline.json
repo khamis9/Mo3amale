@@ -11,7 +11,13 @@
     "min_confidence": 0.7
   },
   "agent": {
-    "max_steps": 12
+    "max_steps": 12,
+    "intake_max_steps": 16,
+    "qa_max_steps": 6
+  },
+  "guard": {
+    "flag_at": 0.8,
+    "chunk_chars": 900
   },
   "llm": {
     "tasks": {
@@ -19,30 +25,48 @@
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
         "max_output_tokens": 1200,
-        "temperature": 0
+        "temperature": 0,
+        "thinking": false
       },
       "classify": {
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
         "max_output_tokens": 600,
-        "temperature": 0
+        "temperature": 0,
+        "thinking": false
       },
       "extract": {
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
         "max_output_tokens": 2000,
-        "temperature": 0
+        "temperature": 0,
+        "thinking": false
       },
       "transcribe": {
         "provider": "groq",
         "model": "qwen/qwen3.8-27b",
         "max_output_tokens": 4000,
-        "temperature": 0
+        "temperature": 0,
+        "thinking": false
       },
       "agent": {
-        "provider": "groq",
-        "model": "qwen/qwen3.8-27b",
+        "provider": "gemini",
+        "model": "gemini-3.5-flash",
         "max_output_tokens": 3000,
+        "temperature": 0,
+        "thinking": false
+      },
+      "qa": {
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "max_output_tokens": 2000,
+        "temperature": 0,
+        "thinking": "low"
+      },
+      "guard": {
+        "provider": "groq",
+        "model": "meta-llama/llama-prompt-guard-2-86m",
+        "max_output_tokens": 16,
         "temperature": 0
       }
     },
@@ -50,6 +74,18 @@
       "qwen/qwen3.8-27b": {
         "input_per_mtok_usd": 0.8,
         "output_per_mtok_usd": 4
+      },
+      "openai/gpt-oss-20b": {
+        "input_per_mtok_usd": 0.075,
+        "output_per_mtok_usd": 0.3
+      },
+      "meta-llama/llama-prompt-guard-2-86m": {
+        "input_per_mtok_usd": null,
+        "output_per_mtok_usd": null
+      },
+      "gemini-3.5-flash": {
+        "input_per_mtok_usd": 1.5,
+        "output_per_mtok_usd": 9.0
       }
     }
   }

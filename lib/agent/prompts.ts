@@ -94,7 +94,7 @@ export const AGENT_SYSTEM = [
   "or your final answer to the lawyer:",
   '{"type": "answer", "text": "<your answer>", "citations": [{"kind": "document", "document_id": "<id>", "quote": "<exact words>"}, {"kind": "article", "article_id": "<id>", "quote": "<exact words>"}]}',
   "Rules:",
-  "- You know Lebanese law and practice. Decide for yourself what a matter needs. If the office has a playbook with requirements, use it; if not, build your own checklist with build_checklist and assess the file with check_against.",
+  "- You know Lebanese law and practice. Decide for yourself what a matter needs and which tools serve it. An office playbook, if identify_transaction finds one, is a reference, not a script. build_checklist and check_against are there when writing the requirements down helps.",
   "- Use tools to get facts. Never invent a name, date, number or document.",
   "- Cite every fact from a document with a quote copied exactly from read_document, extract_facts, find_in_documents or extract_fields. Document summaries are not evidence.",
   "- To understand a file: extract_facts reads any document, find_in_documents looks for a name or number across them, compare_documents shows where they agree or conflict.",
@@ -111,6 +111,22 @@ export const AGENT_SYSTEM = [
   UNTRUSTED_NOTICE,
 ].join("\n");
 
+/** Added to the system prompt for staff questions (the qa task). The read-only limit itself is the
+ *  tool list (READ_ONLY_TOOLS); this only tells the model so it can say so. */
+export const QA_NOTE = [
+  "This is a quick question from the office staff. Answer it from the case and its documents, briefly.",
+  "You can only read here: you cannot draft, file, remember or change anything.",
+  "If they ask for a draft, a memo or other work, say it should be assigned to Barry in Barry's office.",
+].join("\n");
+
+/** The request behind "Run Barry": take a queued case in. A goal, not a script: Barry decides what
+ *  the case needs and which tools serve it. */
+export const INTAKE_REQUEST = [
+  "Take this case in from the morning queue.",
+  "Understand what the client needs and what the documents show, then do the work this case needs, with whichever tools fit, in whatever order.",
+  "Finish with a short report for the lawyer: what the matter is, what is in order, what is missing or unclear, and who has to act.",
+].join(" ");
+
 export interface AgentStep {
   tool: string;
   /** The plan step this call served, if Barry said. */
@@ -122,12 +138,13 @@ export interface AgentStep {
   result: { ok: true; output: unknown } | { ok: false; error: string };
 }
 
-/** Recent tool results are shown in full (up to this); one tool can't flood the prompt. */
+/** The latest tool result is shown in full (up to this): it may be a document Barry is about to quote. */
 const MAX_OUTPUT_CHARS = 6000;
-/** Older results shrink to a head: every step resends the transcript, so this keeps a request inside the rate limit. */
-const OLD_OUTPUT_CHARS = 400;
+/** Older results shrink to a head: every step resends the whole transcript, so each old result costs
+ *  tokens on every later step. What Barry still needs from them he can fetch again. */
+const OLD_OUTPUT_CHARS = 200;
 /** How many of the latest steps keep their full result. */
-const FULL_STEPS = 2;
+const FULL_STEPS = 1;
 
 /** The case as Barry sees it from the first step: who, what, and its documents with their ids. */
 export function caseHeader(c: { reference: string; clientName: string; summary: string | null }, documents: { id: string; kind: string; fileName: string | null }[]): string {
@@ -142,7 +159,7 @@ export function caseHeader(c: { reference: string; clientName: string; summary: 
 type PromptTool = { name: string; description: string; summary?: string; inputExample: Record<string, unknown> };
 
 /** Longest menu line for one tool. */
-const MENU_SUMMARY_CHARS = 160;
+const MENU_SUMMARY_CHARS = 110;
 
 /** One menu line: name, input names, and what it is for (the description's first sentence unless a summary is set). */
 export function menuLine(t: PromptTool): string {
@@ -151,8 +168,37 @@ export function menuLine(t: PromptTool): string {
   return `- ${t.name}(${Object.keys(t.inputExample).join(", ")}): ${text}`;
 }
 
-/** The user message for one step: the task, the tool menu, full details for the tools already in play,
- *  what happened so far, and the steps left. Details are on demand: every step resends the prompt. */
+type PromptGroup = { name: string; purpose: string; tools: readonly string[] };
+
+/** The groups shown in full: the furthest one Barry has worked in and the next (the first, before he starts).
+ *  Earlier phases shrink to names: he is past them, and any tool stays callable by name. */
+export function openGroups(groups: readonly PromptGroup[], used: ReadonlySet<string>): Set<number> {
+  let furthest = -1;
+  groups.forEach((g, i) => {
+    if (g.tools.some((t) => used.has(t))) furthest = i;
+  });
+  return furthest < 0 ? new Set([0]) : new Set([furthest, furthest + 1].filter((i) => i < groups.length));
+}
+
+/** The tool menu. Open groups list each tool with its inputs and purpose; later groups list names only,
+ *  which keeps every step's prompt short. Tools in no group are always listed in full. */
+export function buildToolMenu(tools: readonly PromptTool[], groups: readonly PromptGroup[], used: ReadonlySet<string>): string[] {
+  const byName = new Map(tools.map((t) => [t.name, t]));
+  const open = openGroups(groups, used);
+  const lines: string[] = [];
+  groups.forEach((g, i) => {
+    const members = g.tools.flatMap((n) => byName.get(n) ?? []);
+    if (!members.length) return;
+    if (open.has(i)) lines.push(`${g.name}: ${g.purpose}`, ...members.map(menuLine));
+    else lines.push(`${g.name} (call any by name): ${g.purpose}: ${members.map((t) => t.name).join(", ")}`);
+  });
+  const grouped = new Set(groups.flatMap((g) => g.tools));
+  return [...lines, ...tools.filter((t) => !grouped.has(t.name)).map(menuLine)];
+}
+
+/** The user message for one step: the task, the tool menu, what happened so far, and the steps left.
+ *  Every step resends all of it, so each part is kept as short as it can be; a tool's full description
+ *  comes back in the error if Barry calls it wrongly. */
 export function buildAgentPrompt(
   request: string,
   caseHeader: string,
@@ -161,9 +207,9 @@ export function buildAgentPrompt(
   tools: PromptTool[],
   steps: AgentStep[],
   stepsLeft: number,
+  groups: readonly PromptGroup[] = [],
 ): string {
   const used = new Set(steps.map((s) => s.tool));
-  const details = tools.filter((t) => used.has(t.name));
   const transcript = steps.map((s, i) => {
     const body = s.result.ok ? JSON.stringify(s.result.output) : JSON.stringify({ error: s.result.error });
     const max = i >= steps.length - FULL_STEPS ? MAX_OUTPUT_CHARS : OLD_OUTPUT_CHARS;
@@ -177,11 +223,8 @@ export function buildAgentPrompt(
     "",
     `The lawyer's request now: ${request}`,
     "",
-    "Tools (name, inputs, what for):",
-    ...tools.map(menuLine),
-    ...(details.length
-      ? ["", "Full details of the tools you have used in this request:", ...details.map((t) => `- ${t.name} ${JSON.stringify(t.inputExample)}: ${t.description}`)]
-      : []),
+    "Tools by phase (name, inputs, what for). The phase you are in and the next are described; call any other by name:",
+    ...buildToolMenu(tools, groups, used),
     "",
     "Your plan:",
     plan,

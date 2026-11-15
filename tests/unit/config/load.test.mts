@@ -11,6 +11,7 @@ const basePipeline = () => ({
   categories: ["alpha", "beta"],
   classification: { min_confidence: 0.7 },
   agent: { max_steps: 8 },
+  guard: { flag_at: 0.8, chunk_chars: 900 },
   llm: {
     tasks: {
       read: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
@@ -18,6 +19,8 @@ const basePipeline = () => ({
       extract: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
       transcribe: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
       agent: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
+      qa: { provider: "fake", model: "m1", max_output_tokens: 100, temperature: 0 },
+      guard: { provider: "fake", model: "m1", max_output_tokens: 16, temperature: 0 },
     },
     pricing: { m1: { input_per_mtok_usd: 1, output_per_mtok_usd: 2 } },
   },
@@ -256,8 +259,8 @@ test("fails when variant_anchors is empty", async () => {
   assert.equal(r.ok, false);
 });
 
-test("every LLM task in the real config runs on Groq (team decision: no Anthropic)", async () => {
+test("every LLM task in the real config uses one of our providers (team decision: no Anthropic)", async () => {
   const r = await loadConfig(path.join(process.cwd(), "config"));
   assert.ok(r.ok, r.ok ? "" : r.error);
-  for (const task of LLM_TASKS) assert.equal(r.value.pipeline.llm.tasks[task].provider, "groq", task);
+  for (const task of LLM_TASKS) assert.ok(["groq", "gemini", "self_hosted"].includes(r.value.pipeline.llm.tasks[task].provider), task);
 });

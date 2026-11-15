@@ -21,7 +21,7 @@ export interface StageResultRow {
 export interface RunTotals {
   tokensIn: number;
   tokensOut: number;
-  costUsd: number;
+  costUsd: number | null; // null = some call had no known price
   minutes: number;
   status: RunStatus;
   usageStatus: UsageStatus;

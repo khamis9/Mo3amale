@@ -160,3 +160,14 @@ test("parseCompletion drops Qwen's leading <think> block so reasoning is never p
   assert.ok(r.ok);
   assert.equal(r.value.text, '{"category":"y"}');
 });
+
+test("thinking switch: Groq's reasoning_effort or the chat template flag; nothing at all when unset", () => {
+  const call = { model: "m", maxOutputTokens: 500, temperature: 0 };
+  const body = (...args: Parameters<typeof buildChatBody>) => buildChatBody(...args) as Record<string, unknown>;
+  assert.equal(body({ ...call, thinking: false }, req(), "reasoning_effort").reasoning_effort, "none");
+  assert.equal(body({ ...call, thinking: true }, req(), "reasoning_effort").reasoning_effort, "default");
+  assert.deepEqual(body({ ...call, thinking: false }, req(), "chat_template").chat_template_kwargs, { enable_thinking: false });
+  // A model without the switch would reject it: unset sends nothing, and so does a server with no dialect.
+  assert.equal("reasoning_effort" in buildChatBody(call, req(), "reasoning_effort"), false);
+  assert.equal("chat_template_kwargs" in buildChatBody({ ...call, thinking: false }, req()), false);
+});

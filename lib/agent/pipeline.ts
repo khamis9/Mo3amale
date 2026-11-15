@@ -6,7 +6,7 @@ import { UNKNOWN_CATEGORY, type LoadedConfig } from "../config/schema.ts";
 import type { LlmProvider } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
 import { attempt, createMeteredClient } from "./meter.ts";
-import { decideOutcome, type Outcome } from "./outcome.ts";
+import { decideOutcome, statusAfter, type Outcome } from "./outcome.ts";
 import { runStatusFor } from "./run-status.ts";
 import type { CaseState, RunContext, Stage, StageName } from "./stages/types.ts";
 import type { CaseStore } from "./store.ts";
@@ -19,7 +19,7 @@ export interface PipelineSummary {
   outcome: Outcome;
   category: string;
   stages: { name: StageName; status: "done" | "stub" | "skipped" }[];
-  usage: { tokensIn: number; tokensOut: number; costUsd: number };
+  usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
 }
 
 export interface PipelineDeps {
@@ -135,7 +135,7 @@ async function execute(a: ExecuteArgs): Promise<Result<PipelineSummary>> {
   }
 
   const outcome = decideOutcome(state.results);
-  const next = outcome === "READY" ? "READY_TO_DRAFT" : outcome === "BLOCKED" ? "NEEDS_CLARIFICATION" : null;
+  const next = statusAfter(outcome);
   if (next) {
     const moved = await store.advanceStatus(caseId, next);
     if (!moved.ok) return moved;

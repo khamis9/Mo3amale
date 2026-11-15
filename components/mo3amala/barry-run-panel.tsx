@@ -1,10 +1,10 @@
 "use client"
 
-import { CircleAlert, CircleCheck, CircleDashed, CircleMinus, Construction, LoaderCircle, Play, RotateCcw } from "lucide-react"
+import { CircleAlert, CircleCheck, CircleDashed, CircleMinus, Construction, LoaderCircle, Play, RotateCcw, Undo2 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
-import { STAGE_LABELS, STEP_WORDS, type StepState } from "@/lib/queries/run-progress.ts"
+import { STEP_WORDS, type StepState } from "@/lib/queries/run-progress.ts"
 import { BarryStatusLine } from "./barry-status-line"
 import type { BarryRun } from "./use-barry-run"
 
@@ -23,12 +23,14 @@ const STEP_STYLE: Record<StepState, { icon: LucideIcon; className: string }> = {
   // A stub is placeholder work: shown neutrally, never as a pass.
   stub: { icon: Construction, className: "text-ink-muted" },
   failed: { icon: CircleAlert, className: "text-danger" },
+  // A tool call that didn't work and Barry corrected: not a failure of the run.
+  retried: { icon: Undo2, className: "text-ink-muted" },
   working: { icon: LoaderCircle, className: "text-barry" },
   waiting: { icon: CircleDashed, className: "text-ink-muted" },
   skipped: { icon: CircleMinus, className: "text-ink-muted" },
 }
 
-/** Barry's live status line, the stage list of the latest run, and its real error with a retry. */
+/** Barry's live status line, the steps he took in the latest run, and its real error with a retry. */
 export function BarryRunPanel({ run, idleText }: { run: BarryRun; idleText: string }) {
   const { progress, busy, error } = run
   const line = busy && !progress ? "Starting a run…" : (progress?.line ?? idleText)
@@ -42,9 +44,9 @@ export function BarryRunPanel({ run, idleText }: { run: BarryRun; idleText: stri
           {progress.steps.map((s) => {
             const { icon: Icon, className } = STEP_STYLE[s.state]
             return (
-              <li key={s.stage} data-state={s.state} className="inline-flex items-center gap-1.5 text-ink">
+              <li key={s.key} data-state={s.state} className="inline-flex items-center gap-1.5 text-ink">
                 <Icon aria-hidden className={cn("size-3.5", className, s.state === "working" && "animate-spin")} />
-                <span>{STAGE_LABELS[s.stage].title}</span>
+                <span>{s.title}</span>
                 <span className="text-ink-muted">· {STEP_WORDS[s.state]}</span>
               </li>
             )

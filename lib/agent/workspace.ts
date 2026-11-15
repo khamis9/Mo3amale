@@ -10,6 +10,7 @@ import type { Checklist } from "./checklist.ts";
 import type { DocFact } from "./facts.ts";
 import { buildTranscribePrompt, TRANSCRIBE_SYSTEM } from "./prompts.ts";
 import type { MatterMemory, MemoryItem } from "./memory.ts";
+import { guardNote, screenText, type Screening } from "./guard.ts";
 import type { Plan } from "./plan.ts";
 import { storeStageEffects } from "./stage-effects.ts";
 import { briefStage } from "./stages/brief.ts";
@@ -19,7 +20,7 @@ import { draftStage } from "./stages/draft.ts";
 import { extractStage } from "./stages/extract.ts";
 import { investigateStage } from "./stages/investigate.ts";
 import { readStage } from "./stages/read.ts";
-import type { CaseState, RunContext, Stage, StageName, StageResults, StageStatus } from "./stages/types.ts";
+import type { CaseState, RunContext, Stage, StageName, StageOutput, StageResults, StageStatus } from "./stages/types.ts";
 import type { CaseStore } from "./store.ts";
 
 /** Every stage, in order. The only list of stages: each depends only on the ones before it. */
@@ -43,17 +44,23 @@ export async function executeStage(
 ): Promise<Result<StageStatus>> {
   const result = await stage.run(state, ctx);
   if (!result.ok) return result;
-  (state.results as Record<string, unknown>)[stage.name] = result.value;
-  const saved = await store.saveStageResult({ ...ids, stage: stage.name, status: result.value.status, data: result.value.data, error: null });
+  const saved = await recordStage(stage.name, result.value, state, store, ids);
+  return saved.ok ? ok(result.value.status) : saved;
+}
+
+/** Saves one stage's output: into the run's state, its stage_results row, its side records, and the category after classify. */
+export async function recordStage<N extends StageName>(name: N, output: StageOutput<N>, state: CaseState, store: CaseStore, ids: RunIds): Promise<Result<void>> {
+  (state.results as Record<string, unknown>)[name] = output;
+  const saved = await store.saveStageResult({ ...ids, stage: name, status: output.status, data: output.data, error: null });
   if (!saved.ok) return saved;
-  const effects = await storeStageEffects(stage.name, state.results as StageResults, ids, store);
+  const effects = await storeStageEffects(name, state.results as StageResults, ids, store);
   if (!effects.ok) return effects;
-  if (stage.name === "classify") {
+  if (name === "classify") {
     const category = state.results.classify?.data.category ?? UNKNOWN_CATEGORY;
     const set = await store.setCategory(ids.caseId, category === UNKNOWN_CATEGORY ? null : category);
     if (!set.ok) return set;
   }
-  return ok(result.value.status);
+  return ok(undefined);
 }
 
 /** Longest transcript kept for one document. */
@@ -85,6 +92,10 @@ export interface Workspace {
   memory: MatterMemory;
   /** Saves one remembered item for this matter and adds it to memory. */
   remember(item: Omit<MemoryItem, "createdAt">): Promise<Result<void>>;
+  /** Saves an output Barry's tools built for a stage (e.g. his brief) as if that stage had run. */
+  record<N extends StageName>(name: N, output: StageOutput<N>): Promise<Result<void>>;
+  /** What screening found in a document's text, for Barry to see beside it (null = screened, looks clean). */
+  guardNote(documentId: string): string | null;
   /** Runs `name` and every earlier stage it still lacks. Fails if the stage can't run without a category. */
   ensure(name: StageName): Promise<Result<void>>;
   /** The stage currently running, for failure reports. */
@@ -94,6 +105,8 @@ export interface Workspace {
 /** Transcripts already read, by document id and file: a document's file never changes, so a later request
  *  on the same case skips the vision call. Lives as long as the server process. */
 const TRANSCRIPTS = new Map<string, string>();
+/** Screening results, keyed like TRANSCRIPTS: the same text is never screened twice in this process. */
+const SCREENINGS = new Map<string, Screening>();
 
 /** A workspace over one case for one run. `transcriptCache` defaults to the process-wide one; tests pass their own. */
 export function createWorkspace(
@@ -103,8 +116,26 @@ export function createWorkspace(
   ids: RunIds,
   memory: MatterMemory = { messages: [], items: [] },
   transcriptCache: Map<string, string> = TRANSCRIPTS,
+  screeningCache: Map<string, Screening> = SCREENINGS,
 ): Workspace {
   let current: StageName | null = null;
+  const screenings = new Map<string, Result<Screening>>(); // this run, by document id
+
+  /** Screens a document's text once per run (once per process when it passes), and records a flag. */
+  const screen = async (documentId: string, key: string, text: string): Promise<void> => {
+    if (screenings.has(documentId)) return;
+    const known = screeningCache.get(key);
+    const g = ctx.config.pipeline.guard;
+    const result = known ? ok(known) : await screenText(ctx.llm, text, { flagAt: g.flag_at, chunkChars: g.chunk_chars });
+    screenings.set(documentId, result);
+    if (result.ok) screeningCache.set(key, result.value);
+    // Best effort, like Barry's other progress events: a failed audit write must not stop the run.
+    if (!result.ok) {
+      await store.audit(ids.caseId, "prompt_guard_unavailable", { runId: ids.runId, documentId, error: result.error }).catch(() => undefined);
+    } else if (result.value.flagged) {
+      await store.audit(ids.caseId, "prompt_injection_flagged", { runId: ids.runId, documentId, score: result.value.score, chunks: result.value.chunks }).catch(() => undefined);
+    }
+  };
   const ws: Workspace = {
     state,
     ctx,
@@ -122,6 +153,7 @@ export function createWorkspace(
       const known = transcriptCache.get(key);
       if (known !== undefined) {
         ws.transcripts.set(doc.id, known);
+        await screen(doc.id, key, known);
         return ok(known);
       }
       if (!doc.storagePath || !doc.mimeType || !ctx.llm.supports("transcribe", doc.mimeType)) {
@@ -142,8 +174,10 @@ export function createWorkspace(
       if (!answer.ok) return answer;
       ws.transcripts.set(doc.id, answer.value.text);
       transcriptCache.set(key, answer.value.text);
+      await screen(doc.id, key, answer.value.text);
       return ok(answer.value.text);
     },
+    guardNote: (documentId) => guardNote(screenings.get(documentId)),
     memory,
     async remember(item) {
       const saved = await store.saveMemory(ids.caseId, ids.runId, item);
@@ -151,6 +185,7 @@ export function createWorkspace(
       return saved;
     },
     running: () => current,
+    record: (name, output) => recordStage(name, output, state, store, ids),
     async ensure(name) {
       for (const stage of STAGES as readonly Stage<StageName>[]) {
         if (!state.results[stage.name]) {

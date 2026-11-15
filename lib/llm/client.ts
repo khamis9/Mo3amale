@@ -29,7 +29,7 @@ export function createLlmClient(
       let res;
       try {
         res = await provider.generate(
-          { model: cfg.model, maxOutputTokens: cfg.max_output_tokens, temperature: cfg.temperature },
+          { model: cfg.model, maxOutputTokens: cfg.max_output_tokens, temperature: cfg.temperature, thinking: cfg.thinking },
           req,
         );
       } catch (err) {
@@ -46,10 +46,11 @@ export function createLlmClient(
         model: cfg.model,
         tokensIn: res.value.tokensIn,
         tokensOut: res.value.tokensOut,
-        costUsd: price
-          ? (res.value.tokensIn / 1e6) * price.input_per_mtok_usd +
-            (res.value.tokensOut / 1e6) * price.output_per_mtok_usd
-          : 0,
+        // No published price (null), or no entry: the cost is unknown, never zero (rule 4).
+        costUsd:
+          price && price.input_per_mtok_usd !== null && price.output_per_mtok_usd !== null
+            ? (res.value.tokensIn / 1e6) * price.input_per_mtok_usd + (res.value.tokensOut / 1e6) * price.output_per_mtok_usd
+            : null,
       };
       onUsage(usage); // before any parsing or stop check: billed tokens always count
       const stop = res.value.stop ?? "end";

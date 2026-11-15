@@ -15,12 +15,13 @@ import { CaseDocuments } from "./case-documents"
 import { EmptyState } from "./empty-state"
 import { useBarryProgress } from "./use-barry-progress"
 
+// Staff questions: /ask answers read-only. Drafting is an assignment in Barry's office (/yasser).
 const SUGGESTIONS = [
   "What documents are missing?",
-  "Analyse this case",
-  "Draft the legal paper",
-  "Draft the message to the client",
-  "What's the timeline of this matter?",
+  "Where's the receipt?",
+  "Do the names match across the documents?",
+  "What's the date of death?",
+  "Which law applies here?",
 ]
 
 const MEMORY_ICON: Record<RememberedItem["kind"], LucideIcon> = { fact: Pin, decision: Gavel, question: CircleHelp, note: Notebook }

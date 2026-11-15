@@ -6,6 +6,7 @@ import { fillPaper } from "../../drafts/paper.ts";
 import { foldText } from "../../checks/names.ts";
 import { fail } from "../../result.ts";
 import { checkCitations, CitationSchema } from "../answer.ts";
+import { writeBarryBrief } from "../barry-brief.ts";
 import { checkRedlines, DraftInputSchema, RedlineInputSchema, resolveDraft, type KnownFact } from "../drafting.ts";
 import { NoInput, playbookOf, reply } from "./shared.ts";
 import { defineTool, type ToolContext } from "./types.ts";
@@ -13,13 +14,15 @@ import { defineTool, type ToolContext } from "./types.ts";
 export const writeBrief = defineTool({
   name: "write_brief",
   title: "Wrote the brief",
-  description: "Writes and saves the lawyer's one-page brief for the case from the office playbook's checks: facts, issues, next steps and the decision.",
+  summary: "Write and save the lawyer's one-page brief from your work so far. Runs nothing new.",
+  description:
+    "Writes and saves the lawyer's one-page brief from your work so far: the facts you read with verified quotes, your checklist, and the office playbook's checks if they ran. It runs nothing new, so do the work first. A Run Barry intake writes it for you at the end.",
   inputExample: {},
   input: NoInput,
   async run(_input, ctx) {
-    const done = await ctx.workspace.ensure("brief");
-    if (!done.ok) return done;
-    const body = ctx.workspace.state.results.brief?.data.body;
+    const written = await writeBarryBrief(ctx.workspace, ctx.today);
+    if (!written.ok) return written;
+    const body = written.value.body;
     return reply({
       decision: body?.decision,
       facts: body?.facts.map((f) => f.text) ?? [],
@@ -114,7 +117,7 @@ function knownFacts(ctx: ToolContext): KnownFact[] {
 export const draftDocument = defineTool({
   name: "draft_document",
   title: "Drafted a document from scratch",
-  summary: "Write any legal paper yourself, line by line. Never type a name, number or date: write {{fact:<key>}} (from extract_facts) or {{blank:<what is needed>}}.",
+  summary: "Write a legal paper line by line. Never type a name, number or date: use {{fact:<key>}} or {{blank:<what>}}.",
   description:
     "Write any legal paper yourself (a petition, power of attorney, contract, notice, letter), line by line, in its language. Never type a name, number or date: write {{fact:<key>}} with a key from extract_facts, extract_fields, or 'reference'/'client_name', and code fills the verified value. Write {{blank:<what is needed>}} for anything the documents don't show. Prefer draft_paper when the office has a template.",
   inputExample: {

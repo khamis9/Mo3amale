@@ -11,7 +11,7 @@ import { defineTool } from "./types.ts";
 export const caseOverview = defineTool({
   name: "case_overview",
   title: "Looked at the case",
-  summary: "Only the case status and transaction type. Its reference, note and documents are already in your prompt: don't call this for them.",
+  summary: "Case status and transaction type only. Reference, note and documents are already above: don't call for them.",
   description: "The case's status, transaction type and how much you remember about it. Its reference, note and documents are already in your prompt.",
   inputExample: {},
   input: NoInput,
@@ -65,6 +65,7 @@ export const remember = defineTool({
 export const getTimeline = defineTool({
   name: "get_timeline",
   title: "Built the matter's timeline",
+  summary: "Every dated event in the matter, oldest first: issue dates, dates in documents, dated memories.",
   description: "Every dated event in the matter, oldest first: when documents were issued, dates read from them, and dated events you remembered. Use it for deadlines, chronology and 'what happened when'.",
   inputExample: {},
   input: NoInput,

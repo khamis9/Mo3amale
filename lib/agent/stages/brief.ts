@@ -12,7 +12,11 @@ import type { BriefBody, BriefCitation, CaseState, ExtractedField, RunContext, S
 
 type Issue = BriefBody["issues"][number];
 
-const DECISION = { READY: "READY", BLOCKED: "BLOCKED", NO_CATEGORY: "NO_PLAYBOOK", UNDETERMINED: "UNDETERMINED" } as const;
+/** The brief's decision for each case outcome. */
+export const BRIEF_DECISION = { READY: "READY", BLOCKED: "BLOCKED", NO_CATEGORY: "NO_PLAYBOOK", UNDETERMINED: "UNDETERMINED" } as const;
+
+/** The last next step whenever a brief shows facts (rule 5). */
+export const VERIFY_STEP = "Verify each field against the scans before drafting: Barry's checks show consistency, not authenticity.";
 
 class Citations {
   list: BriefCitation[] = [];
@@ -73,7 +77,8 @@ function describe(check: CheckResult, playbook: Mo3amleConfig, state: CaseState,
   }
 }
 
-function playbookBrief(state: CaseState, ctx: RunContext, playbook: Mo3amleConfig): { body: BriefBody; citations: BriefCitation[] } {
+/** The brief from the office playbook's checks (extract, check, investigate must have run). */
+export function playbookBrief(state: CaseState, ctx: RunContext, playbook: Mo3amleConfig): { body: BriefBody; citations: BriefCitation[] } {
   const cite = new Citations();
   const observed = (state.results.extract?.data.fields ?? []).filter((o) => o.value !== null);
   const check = state.results.check?.data ?? { fields: [], checks: [] };
@@ -132,11 +137,11 @@ function playbookBrief(state: CaseState, ctx: RunContext, playbook: Mo3amleConfi
   }
 
   const nextSteps = [...actions, ...lawGaps];
-  const decision = DECISION[decideOutcome(state.results)];
+  const decision = BRIEF_DECISION[decideOutcome(state.results)];
   if (decision === "UNDETERMINED") {
     nextSteps.push("This playbook is not confirmed by the lawyer yet, so these checks are not decisive.");
   }
-  if (facts.length > 0) nextSteps.push("Verify each field against the scans before drafting: Barry's checks show consistency, not authenticity.");
+  if (facts.length > 0) nextSteps.push(VERIFY_STEP);
   return { body: { facts, issues, next_steps: nextSteps, decision }, citations: cite.list };
 }
 

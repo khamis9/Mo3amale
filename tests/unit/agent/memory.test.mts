@@ -33,11 +33,23 @@ test("recall shows the latest turns and every remembered item, marking unchecked
     messages: Array.from({ length: 12 }, (_, i) => ({ role: i % 2 ? "barry" : "lawyer", body: `turn ${i}`, createdAt: "", detail: {} }) as const),
     items: [item({ kind: "decision", text: "File in Beirut", eventDate: "2026-11-12" }), item({ text: "Quoted", documentId: "d1", quote: "x", quoteVerified: false })],
   });
-  assert.doesNotMatch(text, /turn 1\b/); // only the last 10 turns
-  assert.match(text, /Lawyer: turn 2/);
+  assert.doesNotMatch(text, /turn 5\b/); // only the last 6 turns
+  assert.match(text, /Lawyer: turn 6/);
   assert.match(text, /- decision \(2026-11-12\): File in Beirut/);
   assert.match(text, /quote not found/);
   assert.match(text, /context only, not evidence/);
+});
+
+test("earlier turns are clipped short: the lawyer's words get more room than Barry's", () => {
+  const text = recall({
+    messages: [
+      { role: "lawyer", body: "L".repeat(2000), createdAt: "", detail: {} },
+      { role: "barry", body: "B".repeat(2000), createdAt: "", detail: {} },
+    ],
+    items: [],
+  });
+  assert.match(text, /Lawyer: L{600}… \(cut\)/);
+  assert.match(text, /Barry: B{400}… \(cut\)/);
 });
 
 test("an empty memory says so plainly", () => {

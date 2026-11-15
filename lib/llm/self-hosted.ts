@@ -45,7 +45,8 @@ export function createSelfHostedProvider(opts: ChatDeps & { env?: Env } = {}): L
       if (unsupported) {
         return fail(`${SELF_HOSTED_PROVIDER}: cannot read ${unsupported.mimeType}`, LLM_ERROR_CODES.rejectedInput);
       }
-      const endpoint = { name: SELF_HOSTED_PROVIDER, url: url.value, apiKey: env.SELF_HOSTED_LLM_API_KEY || null, timeoutMs: TIMEOUT_MS };
+      // vLLM / LM Studio take Qwen's thinking switch through the chat template.
+      const endpoint = { name: SELF_HOSTED_PROVIDER, url: url.value, apiKey: env.SELF_HOSTED_LLM_API_KEY || null, timeoutMs: TIMEOUT_MS, thinkingParam: "chat_template" as const };
       return postChat(endpoint, call, req, opts);
     },
   };

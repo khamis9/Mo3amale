@@ -4,7 +4,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fail, ok, type Result } from "../result.ts";
 import { isMissingTable } from "./cases.ts";
-import { deriveProgress, type RunProgress, type RunRow, type StageResultRow } from "./run-progress.ts";
+import { deriveProgress, RUN_EVENT_TYPES, type RunEventRow, type RunProgress, type RunRow, type StageResultRow } from "./run-progress.ts";
+
+/** Far more than one run's events: a run is capped well below this many steps by config. */
+const MAX_RUN_EVENTS = 200;
 
 /**
  * A run with no ended_at older than this is treated as abandoned (the server stopped
@@ -44,20 +47,20 @@ export async function getLatestRunProgress(supabase: SupabaseClient, caseId: str
       .order("created_at", { ascending: true }),
     supabase
       .from("audit_events")
-      .select("detail")
+      .select("event_type, detail")
       .eq("case_id", caseId)
-      .eq("event_type", "pipeline_failed")
+      .in("event_type", [...RUN_EVENT_TYPES])
       .eq("detail->>runId", run.id)
-      .limit(1),
+      .order("created_at", { ascending: true })
+      .limit(MAX_RUN_EVENTS),
   ]);
   if (results.error && !isMissingTable(results.error)) return fail(results.error.message, results.error.code);
   if (audit.error) return fail(audit.error.message, audit.error.code);
 
-  const detail = ((audit.data ?? [])[0] as { detail?: { error?: unknown } } | undefined)?.detail;
-  const pipelineError = typeof detail?.error === "string" ? detail.error : null;
   // An abandoned open run is shown as stopped, not as working forever.
   const stale = run.ended_at === null && now.getTime() - new Date(run.started_at).getTime() > RUN_STALE_MINUTES * 60_000;
   const shown: RunRow = stale ? { ...run, ended_at: run.started_at } : run;
-  const progress = deriveProgress(shown, (results.data ?? []) as StageResultRow[], stale && !pipelineError ? "The run never finished (the server may have stopped)." : pipelineError);
+  const events = (audit.data ?? []) as RunEventRow[];
+  const progress = deriveProgress(shown, (results.data ?? []) as StageResultRow[], events, stale ? "The run never finished (the server may have stopped)." : null);
   return ok(progress);
 }

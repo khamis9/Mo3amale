@@ -33,9 +33,11 @@ export interface MatterMemory {
 
 export const EMPTY_MEMORY: MatterMemory = { messages: [], items: [] };
 
-/** How many earlier turns Barry sees, and how long each may be in the prompt. */
-export const RECALL_MESSAGES = 10;
-const RECALL_CHARS = 1200;
+/** How many earlier turns Barry sees, and how long each may be in the prompt. Every step resends them,
+ *  so they stay short: earlier answers are context only, and what matters is kept as remembered items
+ *  (shown in full). The lawyer's words get more room than Barry's own. */
+export const RECALL_MESSAGES = 6;
+const RECALL_CHARS = { lawyer: 600, barry: 400 } as const;
 
 function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}… (cut)` : text;
@@ -43,7 +45,7 @@ function clip(text: string, max: number): string {
 
 /** The memory part of Barry's prompt: earlier turns and remembered items, oldest first. */
 export function recall(memory: MatterMemory): string {
-  const turns = memory.messages.slice(-RECALL_MESSAGES).map((m) => `${m.role === "lawyer" ? "Lawyer" : "Barry"}: ${clip(m.body, RECALL_CHARS)}`);
+  const turns = memory.messages.slice(-RECALL_MESSAGES).map((m) => `${m.role === "lawyer" ? "Lawyer" : "Barry"}: ${clip(m.body, RECALL_CHARS[m.role === "lawyer" ? "lawyer" : "barry"])}`);
   const items = memory.items.map((i) => {
     const when = i.eventDate ? ` (${i.eventDate})` : "";
     const src = i.quote ? ` [quoted${i.quoteVerified ? "" : ", quote not found"}]` : "";

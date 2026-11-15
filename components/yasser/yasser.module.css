@@ -1,0 +1,106 @@
+/* /yasser: the case web's motion and the PDF print of a deliverable.
+   One orchestrated moment (waking Barry draws the web); afterwards motion only answers
+   Barry's work. Reduced motion: everything is drawn at once and nothing pulses. */
+
+.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+.thread {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 650ms ease-out forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.knot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: knot 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes knot {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+.pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse 1.7s ease-out infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.wake {
+  animation: wake 700ms ease-out both;
+}
+
+@keyframes wake {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw,
+  .thread {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .knot,
+  .wake {
+    animation: none;
+  }
+  .pulse {
+    display: none;
+  }
+}
+
+/* Printing a deliverable: only the print document is laid out; the app is removed
+   from the flow (not just hidden), so a long memo flows over as many pages as it needs. */
+@media screen {
+  .printDoc {
+    display: none;
+  }
+}
+
+@media print {
+  /* .printing is set on <body> while a deliverable prints. */
+  .printing > *:not([data-print-doc]) {
+    display: none !important;
+  }
+  .printDoc,
+  .printDoc * {
+    visibility: visible;
+  }
+  .printDoc {
+    display: block;
+    padding: 18mm 20mm;
+    color: var(--ink);
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+  .printDoc section {
+    break-inside: avoid-page;
+  }
+}

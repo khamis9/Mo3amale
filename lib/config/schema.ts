@@ -6,7 +6,9 @@ import type { PaperTemplate } from "../drafts/paper.ts";
 import type { Template } from "../drafts/template.ts";
 import type { LegalLibrary } from "../law/library.ts";
 
-export const LLM_TASKS = ["read", "classify", "extract", "transcribe", "agent"] as const;
+// agent = Barry's case work (reasoning); qa = quick read-only answers to staff; guard = screening
+// untrusted text for instructions aimed at Barry (a classifier: it answers with a probability).
+export const LLM_TASKS = ["read", "classify", "extract", "transcribe", "agent", "qa", "guard"] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 
 /** The classifier's answer when no configured category clearly fits. */
@@ -17,6 +19,8 @@ const slug = z
   .regex(/^[a-z0-9_]+$/, "must be snake_case (a-z, 0-9, _)")
   .refine((s) => s !== UNKNOWN_CATEGORY, `"${UNKNOWN_CATEGORY}" is reserved`);
 
+export const THINKING_LEVELS = ["low", "medium", "high"] as const;
+
 const taskModel = z
   .object({
     provider: z.string().min(1),
@@ -25,13 +29,19 @@ const taskModel = z
     // Sampling randomness. Keep 0 for reading, classifying and extracting: a fact copied
     // from a scan must not depend on chance.
     temperature: z.number().min(0).max(1),
+    // Hidden reasoning before the answer. false = off (far fewer tokens and much faster); a level for
+    // models that can't turn it off (GPT-OSS); omitted = the model's default, and nothing is sent,
+    // because a model without the switch rejects it.
+    thinking: z.union([z.boolean(), z.enum(THINKING_LEVELS)]).optional(),
   })
   .strict();
 
+// null = the provider publishes no price for this model: its calls are counted, but the run's cost
+// is recorded as unknown, never as zero (CLAUDE.md rule 4). Never fill in a guessed price.
 const modelPrice = z
   .object({
-    input_per_mtok_usd: z.number().nonnegative(),
-    output_per_mtok_usd: z.number().nonnegative(),
+    input_per_mtok_usd: z.number().nonnegative().nullable(),
+    output_per_mtok_usd: z.number().nonnegative().nullable(),
   })
   .strict();
 
@@ -43,11 +53,23 @@ export const PipelineConfigSchema = z
       .min(1)
       .refine((xs) => new Set(xs).size === xs.length, "categories must be unique"),
     classification: z.object({ min_confidence: z.number().min(0).max(1) }).strict(),
+    // Screening untrusted text (the guard task). flag_at: the injection probability from which text
+    // is flagged. chunk_chars: the most text screened per call (Prompt Guard reads 512 tokens at most,
+    // and Arabic takes more tokens per character than English).
+    guard: z.object({ flag_at: z.number().min(0).max(1), chunk_chars: z.number().int().min(200).max(1500) }).strict(),
     // Barry's tool loop (lib/agent/loop.ts): how many tool calls one request may make.
-    agent: z.object({ max_steps: z.number().int().min(1).max(20) }).strict(),
+    // intake_max_steps: the budget for "Run Barry" (a whole case), which needs more calls than a question.
+    // qa_max_steps: the budget for a staff question (read-only Q&A), smaller than a piece of work.
+    agent: z
+      .object({
+        max_steps: z.number().int().min(1).max(20),
+        intake_max_steps: z.number().int().min(1).max(20).optional(),
+        qa_max_steps: z.number().int().min(1).max(20).optional(),
+      })
+      .strict(),
     llm: z
       .object({
-        tasks: z.object({ read: taskModel, classify: taskModel, extract: taskModel, transcribe: taskModel, agent: taskModel }).strict(),
+        tasks: z.object({ read: taskModel, classify: taskModel, extract: taskModel, transcribe: taskModel, agent: taskModel, qa: taskModel, guard: taskModel }).strict(),
         pricing: z.record(z.string(), modelPrice),
       })
       .strict(),

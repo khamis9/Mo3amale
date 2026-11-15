@@ -28,7 +28,7 @@ try {
     const where = c.kind === "document" ? `document ${c.document_id}` : `article ${c.article_id}`;
     console.log(`${c.verified ? "verified  " : "UNVERIFIED"} ${where}: "${c.quote}"${c.reason ? ` (${c.reason})` : ""}`);
   }
-  console.log(`\nrun ${runId} · ${stopped} · ${usage.tokensIn} in / ${usage.tokensOut} out · $${usage.costUsd.toFixed(5)}`);
+  console.log(`\nrun ${runId} · ${stopped} · ${usage.tokensIn} in / ${usage.tokensOut} out · ${usage.costUsd === null ? "cost unknown (a model has no published price)" : `$${usage.costUsd.toFixed(5)}`}`);
 } catch (err) {
   console.error(`error: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);

@@ -17,6 +17,22 @@ export interface ChatEndpoint {
   url: string;
   apiKey: string | null; // null = the server needs no key (a local model)
   timeoutMs: number; // a timed-out call may still be billed; it is never retried
+  /** How this server takes the thinking switch: Groq's reasoning_effort, or the chat template
+   *  flag of vLLM-style servers (our self-hosted Qwen). */
+  thinkingParam?: ThinkingParam;
+}
+
+/** reasoning_effort: Groq (true = "default"); openai_effort: the OpenAI-standard values only, as Gemini
+ *  takes them (true = the model's default, so nothing is sent); chat_template: vLLM-style servers. */
+export type ThinkingParam = "reasoning_effort" | "openai_effort" | "chat_template";
+
+/** Pure: the body fields that set thinking, in this server's dialect. Nothing when unset. */
+export function thinkingFields(thinking: ModelCall["thinking"], param: ThinkingParam | undefined): Record<string, unknown> {
+  if (thinking === undefined || !param) return {};
+  if (param === "chat_template") return { chat_template_kwargs: { enable_thinking: thinking !== false } };
+  if (thinking === false) return { reasoning_effort: "none" };
+  if (thinking === true) return param === "reasoning_effort" ? { reasoning_effort: "default" } : {};
+  return { reasoning_effort: thinking };
 }
 
 export interface ChatDeps {
@@ -61,22 +77,22 @@ export type Completion = { text: string; tokensIn: number; tokensOut: number; st
 
 /** Pure: our request as a chat completions body. Images go inline only, so a
  *  document can never make the host fetch a URL. */
-export function buildChatBody(call: ModelCall, req: LlmRequest) {
+export function buildChatBody(call: ModelCall, req: LlmRequest, thinkingParam?: ThinkingParam) {
   const images = (req.attachments ?? []).map((a) => ({
     type: "image_url" as const,
     image_url: { url: `data:${a.mimeType};base64,${Buffer.from(a.data).toString("base64")}` },
   }));
+  const user = { role: "user" as const, content: [...images, { type: "text" as const, text: req.prompt }] };
   return {
     model: call.model,
     max_tokens: call.maxOutputTokens,
     temperature: call.temperature,
     stream: false,
+    ...thinkingFields(call.thinking, thinkingParam),
     // Strict json_schema mode failed in live Groq tests (json_validate_failed); we validate locally with zod.
-    response_format: { type: "json_object" as const },
-    messages: [
-      { role: "system" as const, content: req.system },
-      { role: "user" as const, content: [...images, { type: "text" as const, text: req.prompt }] },
-    ],
+    ...(req.format === "text" ? {} : { response_format: { type: "json_object" as const } }),
+    // A classifier reads only the text it screens: no system message when there is none.
+    messages: req.system ? [{ role: "system" as const, content: req.system }, user] : [user],
   };
 }
 
@@ -90,7 +106,7 @@ export async function postChat(endpoint: ChatEndpoint, call: ModelCall, req: Llm
   const needed = estimateTokens(call, req);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (endpoint.apiKey) headers.Authorization = `Bearer ${endpoint.apiKey}`;
-  const body = JSON.stringify(buildChatBody(call, req));
+  const body = JSON.stringify(buildChatBody(call, req, endpoint.thinkingParam));
 
   for (let attempt = 0; ; attempt++) {
     // Pace instead of failing: if the server said this call won't fit its budget, wait for the reset.

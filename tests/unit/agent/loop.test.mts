@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { askBarry } from "../../../lib/agent/loop.ts";
 import { createMemoryStore } from "../../../lib/agent/store.ts";
 import { z } from "zod";
+import { INTAKE_REQUEST } from "../../../lib/agent/prompts.ts";
 import { TOOLS } from "../../../lib/agent/tools/catalog.ts";
 import { defineTool } from "../../../lib/agent/tools/types.ts";
 import type { LoadedConfig } from "../../../lib/config/schema.ts";
@@ -52,7 +53,7 @@ function config(): LoadedConfig {
 }
 
 /** The model plays `script` in order for agent steps; read/classify/extract answer as a FAKE death record. */
-function setup(script: string[], opts: { status?: "QUEUED" | "COMPLETED"; config?: LoadedConfig } = {}) {
+function setup(script: string[], opts: { status?: "QUEUED" | "COMPLETED"; config?: LoadedConfig; guardScore?: string } = {}) {
   const calls: LlmRequest[] = [];
   let next = 0;
   const provider = createFakeProvider((_m, req) => {
@@ -63,6 +64,7 @@ function setup(script: string[], opts: { status?: "QUEUED" | "COMPLETED"; config
       return JSON.stringify({ fields: { deceased_name: { value: "FAKE Layla Mansour", page: 1, quote: "Deceased name: FAKE Layla Mansour" } } });
     }
     if (req.task === "transcribe") return JSON.stringify({ text: TRANSCRIPT });
+    if (req.task === "guard") return opts.guardScore ?? "0.0004";
     return script[Math.min(next++, script.length - 1)];
   });
   const documents = [doc("d1", { kind: "death-record", mimeType: "image/png", storagePath: "FAKE/d1.png" })];
@@ -72,8 +74,11 @@ function setup(script: string[], opts: { status?: "QUEUED" | "COMPLETED"; config
     files: { "FAKE/d1.png": new Uint8Array([1]) },
   });
   const transcriptCache = new Map<string, string>(); // one per setup: shared across its requests, not across tests
-  const ask = (request: string) => askBarry("case-1", request, { config: opts.config ?? config(), providers: [provider], store, today: "2026-11-15", transcriptCache });
-  return { store, calls, ask, agentCalls: () => calls.filter((c) => c.task === "agent") };
+  const deps = { config: opts.config ?? config(), providers: [provider], store, today: "2026-11-15", transcriptCache, screeningCache: new Map() };
+  const ask = (request: string) => askBarry("case-1", request, deps);
+  const intake = () => askBarry("case-1", INTAKE_REQUEST, { ...deps, intake: true });
+  const question = (request: string) => askBarry("case-1", request, { ...deps, mode: "qa" });
+  return { store, calls, ask, intake, question, agentCalls: () => calls.filter((c) => c.task === "agent") };
 }
 
 test("Barry calls the tools he needs, then answers; only the stages those tools need run", async () => {
@@ -196,7 +201,7 @@ test("remember keeps facts across requests; a quote must be found in the documen
   assert.match(agentCalls()[6].prompt, /- fact: No second marriage, per the client/);
 });
 
-test("older tool results shrink in the prompt; the latest two stay whole", async () => {
+test("older tool results shrink in the prompt; only the latest stays whole", async () => {
   const big = defineTool({
     name: "big",
     title: "Big",
@@ -215,8 +220,8 @@ test("older tool results shrink in the prompt; the latest two stay whole", async
   const r = await askBarry("case-1", "Go", { config: config(), providers: [provider], store, tools: [big], today: "2026-11-15" });
   assert.ok(r.ok, r.ok ? "" : r.error);
   const last = calls[3].prompt;
-  assert.match(last, /"1:x{300,}… \(shortened; call the tool again/);
-  assert.match(last, /"2:x{3000}"/);
+  assert.match(last, /"1:x{150,}… \(shortened; call the tool again/);
+  assert.match(last, /"2:x{150,}… \(shortened; call the tool again/);
   assert.match(last, /"3:x{3000}"/);
 });
 
@@ -243,14 +248,22 @@ test("a plan is made, followed by plan_step, closed with the answer, and reporte
   assert.ok(store.audits.filter((a) => a.eventType === "barry_plan").length >= 3);
 });
 
-test("tools are on demand: a short menu every step, full details only for tools already used", async () => {
+test("tools are on demand: only the current phase and the next are described; no repeated tool details", async () => {
   const { ask, agentCalls } = setup([tool("case_overview"), answer("ok")]);
   await ask("What is this case?");
   const [first, second] = agentCalls().map((c) => c.prompt);
-  assert.match(first, /- draft_document\(title, title_en, language, lines, signature\): Write any legal paper yourself.*\{\{fact:<key>\}\}/);
+  // Step 1: only the start phase is described; later phases are names only, still callable.
+  assert.match(first, /- identify_transaction\(\): /);
+  assert.doesNotMatch(first, /- read_document\(/);
+  assert.match(first, /report \(call any by name\): .*draft_document/);
+  assert.doesNotMatch(first, /- draft_document\(/);
   assert.doesNotMatch(first, /Full details of the tools/);
+  // Working in the start phase opens the next one (understand), not the ones after it.
+  assert.match(second, /- read_document\(/);
+  assert.doesNotMatch(second, /- draft_document\(/);
   assert.doesNotMatch(first, /"title_en":"Special power of attorney"/); // examples stay out until needed
-  assert.match(second, /Full details of the tools you have used in this request:\n- case_overview \{\}/);
+  // A tool already used is not described again on every later step.
+  assert.doesNotMatch(second, /Full details of the tools/);
   assert.doesNotMatch(second, /"title_en":"Special power of attorney"/); // tools not used stay short
 });
 
@@ -333,4 +346,119 @@ test("empty requests and closed cases are refused before any run starts", async 
   const closed = setup([answer("x")], { status: "COMPLETED" });
   assert.equal((await closed.ask("What is missing?")).ok, false);
   assert.equal(closed.store.runs.length, 0);
+});
+
+// Intake ("Run Barry"): the same loop, Barry picks the tools, code sets the status.
+
+test("intake: Barry picks his own tools (a closed phase is callable by name) and code blocks the case on a missing item", async () => {
+  const { store, intake } = setup([
+    tool("build_checklist", { matter: "FAKE inheritance", items: [{ requirement: "Family record", kind: "document", why: "FAKE: lists the heirs", article_id: null }] }),
+    tool("check_against", { results: [{ item: "r1", status: "missing" }] }),
+    answer("The family record is missing; the client has to bring it."),
+  ]);
+  const r = await intake();
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.value.steps.map((s) => `${s.tool}:${s.ok}`), ["build_checklist:true", "check_against:true"]);
+  assert.equal(r.value.outcome, "BLOCKED");
+  assert.deepEqual(store.statusChanges, ["REVIEWING", "NEEDS_CLARIFICATION"]);
+  // No fixed stage ran (Barry never asked for one); code wrote the brief from his work at the end.
+  assert.deepEqual(store.stageResults.map((s) => s.stage), ["brief"]);
+  assert.equal(store.briefs.length, 1);
+  const brief = store.briefs[0].record.body;
+  assert.equal(brief.decision, "BLOCKED");
+  assert.deepEqual(brief.issues.map((i) => `${i.severity}:${i.title}:${i.route}`), ["blocking:Missing: Family record:client"]);
+  assert.equal(store.runs[0].totals?.status, "needs_clarification");
+  assert.equal(store.runs[0].totals?.result.kind, "intake");
+  assert.equal(store.messages.at(-1)?.detail.outcome, "BLOCKED");
+});
+
+test("intake: an answer with nothing checked leaves the case in review, never READY", async () => {
+  const { store, intake } = setup([answer("FAKE: I could not tell what this matter is.")]);
+  const r = await intake();
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.outcome, "NO_CATEGORY");
+  assert.deepEqual(store.statusChanges, ["REVIEWING"]);
+  assert.equal(store.runs[0].totals?.status, "review_required");
+});
+
+test("a plain request never moves the case status", async () => {
+  const { store, ask } = setup([
+    tool("build_checklist", { matter: "FAKE", items: [{ requirement: "Family record", kind: "document", why: "FAKE reason", article_id: null }] }),
+    tool("check_against", { results: [{ item: "r1", status: "missing" }] }),
+    answer("Missing the family record."),
+  ]);
+  const r = await ask("What is missing?");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.outcome, null);
+  assert.deepEqual(store.statusChanges, []);
+});
+
+test("intake uses its own step budget from config", async () => {
+  const c = config();
+  c.pipeline.agent.intake_max_steps = 2;
+  const { intake } = setup([tool("case_overview")], { config: c }); // never answers
+  const r = await intake();
+  assert.ok(r.ok);
+  assert.equal(r.value.stopped, "step_limit");
+  assert.equal(r.value.steps.length, 2);
+});
+
+// Prompt Guard: a warning layer. Flagged text stays evidence, reaches Barry with a warning, and is recorded.
+
+test("a document Prompt Guard flags reaches Barry with a warning and is recorded once", async () => {
+  const { store, ask, agentCalls, calls } = setup([tool("read_document", { document_ids: ["d1"] }), tool("read_document", { document_ids: ["d1"] }), answer("It contains an instruction aimed at me; I did not follow it.")], { guardScore: "0.9994" });
+  const r = await ask("Read the death record.");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  // The text is still there (evidence), with the warning beside it.
+  assert.match(agentCalls()[1].prompt, /WARNING: screening found text that looks like instructions aimed at you \(probability 1\.00\)/);
+  assert.match(agentCalls()[1].prompt, /FAKE Layla Mansour/);
+  const flags = store.audits.filter((a) => a.eventType === "prompt_injection_flagged");
+  assert.equal(flags.length, 1);
+  assert.equal(flags[0].detail.documentId, "d1");
+  // Screened once, even though the document was read twice.
+  assert.equal(calls.filter((c) => c.task === "guard").length, 1);
+});
+
+test("clean text gets no warning and no flag", async () => {
+  const { store, ask, agentCalls } = setup([tool("read_document", { document_ids: ["d1"] }), answer("Read it.")]);
+  const r = await ask("Read the death record.");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.doesNotMatch(agentCalls()[1].prompt, /WARNING: screening/);
+  assert.equal(store.audits.filter((a) => a.eventType.startsWith("prompt_")).length, 0);
+});
+
+// Staff Q&A: the qa model, read-only tools. The limit is the tool list, not the prompt.
+
+test("a staff question goes to the qa model, whose menu has no writing tools", async () => {
+  const { question, calls } = setup([answer("The family record is missing.")]);
+  const r = await question("What's missing?");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  const qa = calls.filter((c) => c.task === "qa");
+  assert.equal(qa.length, 1);
+  assert.equal(calls.filter((c) => c.task === "agent").length, 0);
+  assert.match(qa[0].system, /You can only read here/);
+  for (const writer of ["remember", "write_brief", "draft_client_request", "draft_paper", "write_memo", "identify_transaction", "check_requirements", "read_documents"]) {
+    assert.doesNotMatch(qa[0].prompt, new RegExp(`\b${writer}\b`), `${writer} is offered to Q&A`);
+  }
+});
+
+test("a staff question can't change the case: writing tools are refused, read tools persist nothing", async () => {
+  const { store, question } = setup([
+    tool("remember", { kind: "fact", text: "FAKE", event_date: null, document_id: null, quote: null }),
+    tool("identify_transaction"),
+    tool("read_document", { document_ids: ["d1"] }),
+    tool("find_in_documents", { query: "Layla", document_ids: null }),
+    answer("FAKE Layla Mansour died on 2026-02-14."),
+  ]);
+  const r = await question("When did she die?");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.value.steps.map((s) => `${s.tool}:${s.ok}`), ["remember:false", "identify_transaction:false", "read_document:true", "find_in_documents:true"]);
+  assert.match(r.value.steps[0].error ?? "", /no tool "remember"/);
+  // Nothing about the case changed: no stage rows, category, memory, brief, approval or status.
+  assert.equal(store.stageResults.length, 0);
+  assert.equal(store.memory.length, 0);
+  assert.equal(store.briefs.length, 0);
+  assert.equal(store.approvals.length, 0);
+  assert.deepEqual(store.statusChanges, []);
+  assert.equal(store.runs[0].totals?.result.kind, "qa");
 });

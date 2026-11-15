@@ -62,7 +62,7 @@ export function BarryResult({ summary }: { summary: AskSummary }) {
         {plan?.kind === "plan" && <BarryPlan plan={plan.plan} />}
         <BarrySteps steps={summary.steps} />
         <p className="mt-5 text-xs text-ink-muted">
-          {summary.usage.tokensIn.toLocaleString()} tokens in · {summary.usage.tokensOut.toLocaleString()} out · ${summary.usage.costUsd.toFixed(4)} · run {summary.runId.slice(0, 8)}
+          {summary.usage.tokensIn.toLocaleString()} tokens in · {summary.usage.tokensOut.toLocaleString()} out · {summary.usage.costUsd === null ? "cost unknown" : `$${summary.usage.costUsd.toFixed(4)}`} · run {summary.runId.slice(0, 8)}
         </p>
       </TabsContent>
       <TabsContent value="draft" className="flex flex-col gap-8 pt-3">

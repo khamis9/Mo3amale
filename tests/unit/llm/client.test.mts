@@ -23,7 +23,7 @@ test("routes the task to its configured provider and model", async () => {
   assert.deepEqual(models, ["m-read", "m-classify"]);
 });
 
-test("hands the provider the task's model, output limit and temperature from config", async () => {
+test("hands the provider the task's model, output limit, temperature and thinking switch from config", async () => {
   const calls: unknown[] = [];
   const provider: LlmProvider = {
     name: "fake",
@@ -35,10 +35,11 @@ test("hands the provider the task's model, output limit and temperature from con
   };
   const pipeline = fakePipeline();
   pipeline.llm.tasks.classify.temperature = 0.3;
+  pipeline.llm.tasks.classify.thinking = false;
   const created = createLlmClient(pipeline, [provider], () => {});
   assert.ok(created.ok);
   await created.value.generate({ task: "classify", system: "s", prompt: "p" });
-  assert.deepEqual(calls, [{ model: "m-classify", maxOutputTokens: 100, temperature: 0.3 }]);
+  assert.deepEqual(calls, [{ model: "m-classify", maxOutputTokens: 100, temperature: 0.3, thinking: false }]);
 });
 
 test("computes cost from pricing", async () => {
@@ -47,7 +48,25 @@ test("computes cost from pricing", async () => {
   assert.ok(r.ok);
   assert.equal(r.value.usage.tokensIn, 10);
   assert.equal(r.value.usage.tokensOut, 5);
-  assert.ok(Math.abs(r.value.usage.costUsd - 0.00007) < 1e-12);
+  assert.ok(Math.abs((r.value.usage.costUsd ?? NaN) - 0.00007) < 1e-12);
+});
+
+test("a model with no published price (null) gives an unknown cost, never zero", async () => {
+  const provider: LlmProvider = {
+    name: "fake",
+    supportedMimeTypes: [],
+    async generate() {
+      return { ok: true, value: { text: "0.01", tokensIn: 14, tokensOut: 0 } };
+    },
+  };
+  const pipeline = fakePipeline();
+  pipeline.llm.pricing["m-guard"] = { input_per_mtok_usd: null, output_per_mtok_usd: null };
+  const created = createLlmClient(pipeline, [provider], () => {});
+  assert.ok(created.ok);
+  const r = await created.value.generate({ task: "guard", system: "", prompt: "text", format: "text" });
+  assert.ok(r.ok);
+  assert.equal(r.value.usage.tokensIn, 14);
+  assert.equal(r.value.usage.costUsd, null);
 });
 
 test("reports usage through onUsage on success", async () => {
@@ -91,7 +110,7 @@ test("a provider that stops early still reports its billed usage, then fails wit
 });
 
 test("modelLabel lists distinct provider:model pairs", () => {
-  assert.equal(setup().client.modelLabel(), "fake:m-agent,fake:m-classify,fake:m-extract,fake:m-read,fake:m-transcribe");
+  assert.equal(setup().client.modelLabel(), "fake:m-agent,fake:m-classify,fake:m-extract,fake:m-guard,fake:m-qa,fake:m-read,fake:m-transcribe");
 });
 
 test("supports() reflects the task's provider mime types", () => {

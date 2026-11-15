@@ -29,6 +29,14 @@ export type Artifact =
   | { kind: "playbook_proposal"; file: string; playbook: Mo3amleConfig; leftOut: string[] }
   | { kind: "client_message"; to: string; subject: string; body: string; items: string[]; filedForApproval: boolean };
 
+/** One phase of work (start, understand, assess...). Barry's menu shows a group's details only once he reaches it. */
+export interface ToolGroup {
+  name: string;
+  /** What the group is for, in a few words, shown even while the group is closed. */
+  purpose: string;
+  tools: readonly string[];
+}
+
 export interface ToolResult {
   output: unknown; // what the model sees
   artifact?: Artifact;

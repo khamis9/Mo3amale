@@ -7,6 +7,8 @@ import { fail, ok, type Result } from "../result.ts";
 
 export interface LiveStep {
   n: number;
+  /** The tool's name (e.g. read_document), for views that place the step. */
+  tool: string;
   title: string;
   why: string;
   ok: boolean;
@@ -27,6 +29,7 @@ export function toProgress(rows: { event_type: string; detail: Record<string, un
     .filter((r) => r.event_type === "barry_step")
     .map((r) => ({
       n: Number(r.detail.n) || 0,
+      tool: String(r.detail.tool ?? ""),
       title: String(r.detail.title ?? r.detail.tool ?? "step"),
       why: String(r.detail.why ?? ""),
       ok: r.detail.ok === true,

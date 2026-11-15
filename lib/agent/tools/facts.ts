@@ -39,6 +39,7 @@ function targets(ctx: ToolContext, ids: string[] | null): string[] {
 export const extractFacts = defineTool({
   name: "extract_facts",
   title: "Read the facts of a document",
+  summary: "The facts of one document (parties, dates, amounts, ids, property, obligations), each quoted.",
   description: "Lists the facts of one document (parties, dates, amounts, identifiers, property, obligations), each with a quote. Works on any document, with or without a playbook. Only facts marked verified may be cited.",
   inputExample: { document_id: "<id from case_overview>" },
   input: z.object({ document_id: z.string().min(1) }).strict(),
@@ -46,8 +47,10 @@ export const extractFacts = defineTool({
     const facts = await factsOf(ctx, document_id);
     if (!facts.ok) return facts;
     const unverified = facts.value.filter((f) => !f.verified).length;
+    const warning = ctx.workspace.guardNote(document_id);
     return reply({
       document_id,
+      ...(warning ? { warning } : {}),
       facts: facts.value.map((f) => ({ key: f.key, category: f.category, label: f.label, value: f.value, quote: f.quote, verified: f.verified })),
       note: unverified ? `${unverified} facts were not found word for word in the text: don't cite them.` : null,
     });
@@ -74,7 +77,12 @@ export const findInDocuments = defineTool({
       docs.push({ id, name, text: text.value });
     }
     const hits = searchDocuments(docs, query);
+    const warnings = docs.flatMap((d) => {
+      const warning = ctx.workspace.guardNote(d.id);
+      return warning ? [{ document_id: d.id, warning }] : [];
+    });
     return reply({
+      ...(warnings.length ? { warnings } : {}),
       hits: hits.map((h) => ({ document_id: h.documentId, document: h.document, line: h.line, text: h.text })),
       searched: docs.length,
       unread,

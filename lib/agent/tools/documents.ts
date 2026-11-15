@@ -9,6 +9,7 @@ import { defineTool } from "./types.ts";
 export const readDocuments = defineTool({
   name: "read_documents",
   title: "Read the documents",
+  summary: "A quick look at every document: kind, language, issue date if printed, and a short summary.",
   description: "A quick look at every attached document: what kind it is, its language, its issue date if printed, and a short summary. Summaries are not evidence: to quote a document, use read_document or extract_fields.",
   inputExample: {},
   input: NoInput,
@@ -38,12 +39,13 @@ export const readDocument = defineTool({
     .refine((x) => x.document_id || x.document_ids, "give document_ids"),
   async run(input, ctx) {
     const ids = [...new Set([...(input.document_ids ?? []), ...(input.document_id ? [input.document_id] : [])])];
-    const documents: { document_id: string; file: string | null; text: string }[] = [];
+    const documents: { document_id: string; file: string | null; warning?: string; text: string }[] = [];
     const failed: { document_id: string; why: string }[] = [];
     for (const id of ids) {
       const text = await ctx.workspace.transcribe(id);
       const doc = ctx.workspace.state.documents.find((d) => d.id === id);
-      if (text.ok) documents.push({ document_id: id, file: doc?.fileName ?? null, text: text.value });
+      const warning = ctx.workspace.guardNote(id);
+      if (text.ok) documents.push({ document_id: id, file: doc?.fileName ?? null, ...(warning ? { warning } : {}), text: text.value });
       else failed.push({ document_id: id, why: text.error });
     }
     if (documents.length === 0) return fail(failed.map((f) => f.why).join("; "));
@@ -54,6 +56,7 @@ export const readDocument = defineTool({
 export const extractFields = defineTool({
   name: "extract_fields",
   title: "Copied the key details, with quotes",
+  summary: "Copies the office playbook's fields from the documents, each with its document, page and quote.",
   description: "Copies the office playbook's fields from the documents, each value with its document, page and a verbatim quote. Needs an office playbook.",
   inputExample: {},
   input: NoInput,

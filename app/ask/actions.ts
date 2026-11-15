@@ -39,9 +39,18 @@ export async function getAskThreadAction(caseId: string): Promise<Result<Thread>
   return sb.ok ? getThread(sb.value, id.data) : sb
 }
 
-/** Gives Barry one request about a case. Runs with no paralegal identity (askedBy null). */
+/** A staff question about a case (/ask): answered read-only by the Q&A model, so it can't change the case.
+ *  Runs with no paralegal identity (askedBy null). */
 export async function askBarryAction(caseId: string, request: string): Promise<Result<AskSummary>> {
   const input = AskInput.safeParse({ caseId, request })
   if (!input.success) return fail(input.error.issues[0]?.message ?? "Invalid request.")
-  return askCase(input.data.caseId, input.data.request, null)
+  return askCase(input.data.caseId, input.data.request, null, "qa")
+}
+
+/** An assignment for Barry (/yasser): case work on the reasoning model, with his drafting tools.
+ *  Drafts are only drafts: nothing is sent, approved or completed (rule 1). */
+export async function assignBarryAction(caseId: string, request: string): Promise<Result<AskSummary>> {
+  const input = AskInput.safeParse({ caseId, request })
+  if (!input.success) return fail(input.error.issues[0]?.message ?? "Invalid request.")
+  return askCase(input.data.caseId, input.data.request, null, "work")
 }

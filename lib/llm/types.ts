@@ -12,9 +12,12 @@ export interface LlmAttachment {
 
 export interface LlmRequest {
   task: LlmTask;
+  /** Empty = no system message (a classifier like Prompt Guard reads only the text it screens). */
   system: string;
   prompt: string;
   attachments?: LlmAttachment[];
+  /** "json" (default) asks for one JSON object; "text" for a model that answers in plain text. */
+  format?: "json" | "text";
 }
 
 export interface LlmUsage {
@@ -22,7 +25,8 @@ export interface LlmUsage {
   model: string;
   tokensIn: number;
   tokensOut: number;
-  costUsd: number;
+  /** null = the model has no published price: the cost is unknown, never zero. */
+  costUsd: number | null;
 }
 
 /** How a billed call ended. Anything but "end" becomes a failure after usage is counted. */
@@ -42,6 +46,9 @@ export interface ModelCall {
   model: string;
   maxOutputTokens: number;
   temperature: number; // 0 = the same input gets the same answer; set per task in config
+  /** Hidden reasoning: false = off, true = on, a level for models that can't turn it off,
+   *  undefined = the model's default (nothing sent). */
+  thinking?: boolean | "low" | "medium" | "high";
 }
 
 export interface LlmProvider {

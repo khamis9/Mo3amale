@@ -8,7 +8,8 @@ import { fail, type Result } from "../result.ts";
 import { usageStatusFor, type UsageStatus } from "./run-status.ts";
 
 export interface Meter {
-  usage: { tokensIn: number; tokensOut: number; costUsd: number };
+  /** costUsd turns null for good once one call has no known price: the run's total is then unknown. */
+  usage: { tokensIn: number; tokensOut: number; costUsd: number | null };
   calls: { billedCalls: number; unknownCalls: number };
   usageStatus(): UsageStatus;
 }
@@ -27,7 +28,7 @@ export function createMeteredClient(pipeline: PipelineConfig, providers: LlmProv
       meter.calls.billedCalls++;
       meter.usage.tokensIn += u.tokensIn;
       meter.usage.tokensOut += u.tokensOut;
-      meter.usage.costUsd += u.costUsd;
+      meter.usage.costUsd = meter.usage.costUsd === null || u.costUsd === null ? null : meter.usage.costUsd + u.costUsd;
     },
     () => meter.calls.unknownCalls++,
   );

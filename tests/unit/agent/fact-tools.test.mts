@@ -34,6 +34,7 @@ function setup(script: string[]) {
   const provider = createFakeProvider((_m, req) => {
     calls.push(req);
     if (req.task === "transcribe") return JSON.stringify({ text: TEXTS[req.attachments?.[0]?.name ?? ""] });
+    if (req.task === "guard") return "0.0004";
     if (req.task === "extract" && req.system === FACTS_SYSTEM) {
       const name = Object.keys(TEXTS).find((n) => req.prompt.includes(`Document: ${n}`)) ?? "";
       return JSON.stringify({ facts: FACTS[name] });
