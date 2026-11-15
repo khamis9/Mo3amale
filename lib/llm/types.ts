@@ -47,8 +47,6 @@ export interface ModelCall {
 export interface LlmProvider {
   name: string;
   supportedMimeTypes: readonly string[];
-  /** Extra attempts when the answer is not valid JSON of the expected shape (default 0). */
-  invalidOutputRetries?: number;
   /** Returns ok for every billed call (with its stop), fail only for unbilled errors. */
   generate(
     call: ModelCall,
@@ -61,8 +59,6 @@ export interface LlmClient {
   generate(req: LlmRequest): Promise<Result<{ text: string; usage: LlmUsage }>>;
   /** Whether the task's provider accepts this attachment type. */
   supports(task: LlmTask, mimeType: string): boolean;
-  /** Extra attempts generateJson may make for this task after an invalid answer (0 when absent). */
-  invalidOutputRetries?(task: LlmTask): number;
   /** Distinct "provider:model" pairs across tasks, sorted, comma-joined (for the runs row). */
   modelLabel(): string;
 }
