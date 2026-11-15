@@ -43,3 +43,22 @@ test("a body citing an id that has no citation is a bug and fails", () => {
   assert.equal(r.ok, false);
   if (!r.ok) assert.match(r.error, /c9/);
 });
+
+test("an UNDETERMINED decision is stored as NO_PLAYBOOK, never READY (the read schema has no UNDETERMINED)", () => {
+  const data = brief();
+  data.body.decision = "UNDETERMINED";
+  const r = toBriefRecord(data, counter());
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.equal(r.value.body.decision, "NO_PLAYBOOK");
+});
+
+test("the stored body passes the UI's briefBodySchema", async () => {
+  const { briefBodySchema } = await import("../../../lib/queries/brief-types.ts");
+  for (const decision of ["READY", "BLOCKED", "NO_PLAYBOOK", "UNDETERMINED"] as const) {
+    const data = brief();
+    data.body.decision = decision;
+    const r = toBriefRecord(data, counter());
+    assert.ok(r.ok);
+    assert.ok(briefBodySchema.safeParse(r.value.body).success, decision);
+  }
+});
