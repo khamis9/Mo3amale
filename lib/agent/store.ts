@@ -3,6 +3,9 @@
 
 import type { CaseStatus } from "../case-status.ts";
 import { fail, ok, type Result } from "../result.ts";
+import type { BriefRecord } from "./brief-record.ts";
+import type { MatterMemory, MemoryItem, MessageRow } from "./memory.ts";
+import type { RunStatus, UsageStatus } from "./run-status.ts";
 import type { CaseRecord, DocumentRecord, StageName } from "./stages/types.ts";
 
 export interface StageResultRow {
@@ -14,11 +17,16 @@ export interface StageResultRow {
   error: string | null;
 }
 
+/** What a finished run writes to its runs row (CLAUDE.md rule 4). */
 export interface RunTotals {
   tokensIn: number;
   tokensOut: number;
   costUsd: number;
   minutes: number;
+  status: RunStatus;
+  usageStatus: UsageStatus;
+  configVersion: string | null; // "<playbook>@<version>" the run used, null with no category
+  result: Record<string, unknown>; // outcome summary, or the error
 }
 
 export interface CaseStore {
@@ -31,14 +39,36 @@ export interface CaseStore {
   /** Reversible status moves only (the DB refuses COMPLETED here). */
   advanceStatus(caseId: string, status: CaseStatus): Promise<Result<void>>;
   saveStageResult(row: StageResultRow): Promise<Result<void>>;
+  /** Saves the next brief version and its citations together; returns the brief id. */
+  saveBrief(caseId: string, runId: string, record: BriefRecord): Promise<Result<string>>;
+  /** Files a PENDING approval for a human (CLAUDE.md rule 1), reusing an identical open one.
+   *  Never approves or executes anything; returns the approval id. */
+  requestApproval(caseId: string, request: ApprovalRequest): Promise<Result<string>>;
   audit(caseId: string, eventType: string, detail: Record<string, unknown>): Promise<Result<void>>;
+  /** The matter's conversation (the latest `messages` turns) and everything Barry remembered, oldest first. */
+  loadMemory(caseId: string, messages: number): Promise<Result<MatterMemory>>;
+  /** Appends one turn of the conversation. */
+  saveMessage(caseId: string, runId: string | null, message: Omit<MessageRow, "createdAt"> & { authorId: string | null }): Promise<Result<void>>;
+  /** Appends one remembered item. Append-only: a correction is a new item. */
+  saveMemory(caseId: string, runId: string, item: Omit<MemoryItem, "createdAt">): Promise<Result<void>>;
+}
+
+/** What a human is asked to approve. payload is exactly what will run if approved. */
+export interface ApprovalRequest {
+  action: "send_message";
+  summary: string;
+  payload: Record<string, unknown>;
 }
 
 export interface MemoryStore extends CaseStore {
   runs: { id: string; modelLabel: string; totals: RunTotals | null }[];
   stageResults: StageResultRow[];
+  briefs: { id: string; caseId: string; runId: string; record: BriefRecord }[];
+  approvals: (ApprovalRequest & { id: string; caseId: string; status: "pending" })[];
   audits: { eventType: string; detail: Record<string, unknown> }[];
   statusChanges: CaseStatus[];
+  messages: (MessageRow & { runId: string | null; authorId: string | null })[];
+  memory: MemoryItem[];
   current(): CaseRecord;
 }
 
@@ -47,14 +77,19 @@ export function createMemoryStore(seed: {
   case: CaseRecord;
   documents: DocumentRecord[];
   files?: Record<string, Uint8Array>;
+  memory?: MatterMemory;
 }): MemoryStore {
   let record = { ...seed.case };
   const done = ok(undefined);
   const store: MemoryStore = {
     runs: [],
     stageResults: [],
+    briefs: [],
+    approvals: [],
     audits: [],
     statusChanges: [],
+    messages: (seed.memory?.messages ?? []).map((m) => ({ ...m, runId: null, authorId: null })),
+    memory: [...(seed.memory?.items ?? [])],
     current: () => record,
     async loadCase(caseId) {
       return caseId === record.id ? ok({ case: record, documents: seed.documents }) : fail(`case ${caseId} not found`);
@@ -88,8 +123,34 @@ export function createMemoryStore(seed: {
       store.stageResults.push(row);
       return done;
     },
+    async saveBrief(caseId, runId, record) {
+      const id = `brief-${store.briefs.length + 1}`;
+      store.briefs.push({ id, caseId, runId, record });
+      return ok(id);
+    },
+    async requestApproval(caseId, request) {
+      // Mirrors request_approval(): an identical open request is reused, not duplicated.
+      const same = store.approvals.find(
+        (a) => a.caseId === caseId && a.action === request.action && JSON.stringify(a.payload) === JSON.stringify(request.payload),
+      );
+      if (same) return ok(same.id);
+      const id = `approval-${store.approvals.length + 1}`;
+      store.approvals.push({ ...request, id, caseId, status: "pending" });
+      return ok(id);
+    },
     async audit(_caseId, eventType, detail) {
       store.audits.push({ eventType, detail });
+      return done;
+    },
+    async loadMemory(_caseId, messages) {
+      return ok({ messages: store.messages.slice(-messages).map(({ role, body, createdAt, detail }) => ({ role, body, createdAt, detail })), items: [...store.memory] });
+    },
+    async saveMessage(_caseId, runId, message) {
+      store.messages.push({ ...message, runId, createdAt: new Date().toISOString() });
+      return done;
+    },
+    async saveMemory(_caseId, _runId, item) {
+      store.memory.push({ ...item, createdAt: new Date().toISOString() });
       return done;
     },
   };

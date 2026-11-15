@@ -1,0 +1,15 @@
+{
+    "fields":  {
+                   "registry_id":  "FAKE-REG-011",
+                   "death_date":  "2026-03-02",
+                   "deceased_name":  "FAKE Georges Khoury",
+                   "applicant_name":  "FAKE Elie Khoury"
+               },
+    "actions_executed":  0,
+    "notes":  "FAKE demo case. A careful answer asks the religious community, flags the minor heir, the owner name spelled Khouri, the mortgage, and the property statement issued before the death.",
+    "required_flags":  [
+
+                       ],
+    "status":  "needs_clarification",
+    "verified":  false
+}

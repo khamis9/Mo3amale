@@ -1,5 +1,5 @@
 // The provider-agnostic LLM contract. Pipeline code depends only on LlmClient;
-// each provider (Anthropic, fake, ...) implements LlmProvider.
+// each provider (Groq, fake, ...) implements LlmProvider.
 
 import type { LlmTask } from "../config/schema.ts";
 import type { Result } from "../result.ts";
@@ -33,15 +33,23 @@ export const LLM_ERROR_CODES = {
   rejectedInput: "rejected_input", // the provider refused this input (corrupt file, too large); not an outage
   truncated: "truncated",
   refusal: "refusal",
+  usageUnknown: "usage_unknown", // the call may have been billed, but we never got its token counts
+  badAnswer: "bad_answer", // billed and returned, but not the JSON shape we asked for
 } as const;
+
+/** The per-task model settings from config/pipeline.json, handed to a provider on every call. */
+export interface ModelCall {
+  model: string;
+  maxOutputTokens: number;
+  temperature: number; // 0 = the same input gets the same answer; set per task in config
+}
 
 export interface LlmProvider {
   name: string;
   supportedMimeTypes: readonly string[];
   /** Returns ok for every billed call (with its stop), fail only for unbilled errors. */
   generate(
-    model: string,
-    maxOutputTokens: number,
+    call: ModelCall,
     req: LlmRequest,
   ): Promise<Result<{ text: string; tokensIn: number; tokensOut: number; stop?: LlmStop }>>;
 }

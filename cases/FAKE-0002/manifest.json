@@ -1,7 +1,7 @@
 {
     "reference":  "FAKE-0002",
     "variant":  "missing",
-    "category":  "inheritance-fake",
+    "category":  "inheritance_deed",
     "documents":  [
                       {
                           "pages":  [

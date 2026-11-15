@@ -1,6 +1,5 @@
 {
-  "schema_version": 1,
-  "status": "awaiting_reviewed_sources_and_applicable_procedure",
+  "schema_version": 2,
   "sources": [],
-  "notes": "No legal rules have been invented. Add dated official sources and human-reviewed passages after confirming the applicable inheritance procedure."
+  "notes": "Empty on purpose: no legal text is ever added from memory. Add a source only with its official URL, retrieval date, sha256 of the retrieved text, and a lawyer's review (reviewed_by, reviewed_on). Unreviewed sources load but are never citable."
 }

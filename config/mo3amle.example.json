@@ -30,7 +30,7 @@
       {
         "key": "<field_key>",
         "label": "<label as printed on the form>",
-        "source": "<document kind or 'client'>",
+        "sources": ["<document kind or 'client'>"],
         "required": true,
         "format": "<text | date | id_number | amount>"
       }

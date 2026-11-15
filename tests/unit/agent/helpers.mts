@@ -19,6 +19,8 @@ function category(key: string, en: string, ar: string, description: string): Mo3
     required_documents: [],
     fee_rules: { currency: null, source: null, items: [] },
     output_form: { form_name: null, fields: [] },
+    legal_basis: {},
+    drafts: {},
   };
 }
 
@@ -30,6 +32,9 @@ export function fakeConfig(): LoadedConfig {
       alpha: category("alpha", "Alpha deed", "عقد ألفا", "The alpha kind of paperwork."),
       beta: category("beta", "Beta contract", "عقد بيتا", "The beta kind of paperwork."),
     },
+    library: { schema_version: 2, sources: [] },
+    templates: {},
+    papers: {},
   };
 }
 

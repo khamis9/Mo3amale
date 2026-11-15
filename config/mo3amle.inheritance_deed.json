@@ -1,6 +1,6 @@
 {
   "key": "inheritance_deed",
-  "version": 1,
+  "version": 4,
   "status": "stub",
   "display_name": {
     "en": "Inheritance deed",
@@ -8,7 +8,22 @@
   },
   "description": "Establishing who the heirs of a deceased person are and their shares.",
   "authority": null,
-  "required_documents": [],
+  "required_documents": [
+    {
+      "kind": "death-record",
+      "label": "Death record of the deceased (FAKE prototype kind, not a confirmed legal requirement)",
+      "original_required": null,
+      "copies": null,
+      "conditions": null
+    },
+    {
+      "kind": "family-record",
+      "label": "Family civil status record (FAKE prototype kind, not a confirmed legal requirement)",
+      "original_required": null,
+      "copies": null,
+      "conditions": null
+    }
+  ],
   "fee_rules": {
     "currency": null,
     "source": null,
@@ -16,6 +31,52 @@
   },
   "output_form": {
     "form_name": null,
-    "fields": []
+    "fields": [
+      {
+        "key": "deceased_name",
+        "label": "Deceased person's name",
+        "sources": [
+          "death-record",
+          "family-record"
+        ],
+        "required": true,
+        "format": "text",
+        "variant_anchors": [
+          "registry_id"
+        ]
+      },
+      {
+        "key": "death_date",
+        "label": "Date of death as YYYY-MM-DD",
+        "sources": [
+          "death-record"
+        ],
+        "required": true,
+        "format": "date"
+      },
+      {
+        "key": "registry_id",
+        "label": "Civil registry identifier, including FAKE prefix",
+        "sources": [
+          "death-record",
+          "family-record"
+        ],
+        "required": true,
+        "format": "text"
+      },
+      {
+        "key": "applicant_name",
+        "label": "Applicant's stated name",
+        "sources": [
+          "family-record"
+        ],
+        "required": true,
+        "format": "text"
+      }
+    ]
+  },
+  "drafts": {
+    "client_request": "client_request.en",
+    "paper": "paper.inheritance_deed.ar"
   }
 }

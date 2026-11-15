@@ -7,10 +7,13 @@ const classify = (category: string): StageResults["classify"] => ({
   status: "done",
   data: { category, rawCategory: category, confidence: 0.9, reason: "r" },
 });
-const extract = (status: StageStatus): StageResults["extract"] => ({ status, data: { fields: [] } });
+const extract = (status: StageStatus): StageResults["extract"] => ({ status, data: { fields: [], skipped: [] } });
 const check = (status: StageStatus, statuses: ("pass" | "warn" | "fail")[] = []): StageResults["check"] => ({
   status,
-  data: { checks: statuses.map((s, i) => ({ key: `k${i}`, status: s })) },
+  data: {
+    fields: [],
+    checks: statuses.map((s, i) => ({ key: `required_field:k${i}`, type: "required_field" as const, subject: `k${i}`, status: s, detail: "" })),
+  },
 });
 
 test("unknown category -> NO_CATEGORY", () => {
@@ -57,4 +60,30 @@ test("a stub can never produce READY", () => {
       }
     }
   }
+});
+
+const investigate = (status: StageStatus, autoKeys: string[]): StageResults["investigate"] => ({
+  status,
+  data: { exceptions: autoKeys.map((checkKey) => ({ checkKey, route: "auto" as const, resolution: "FAKE rule", value: "v" })) },
+});
+
+test("a failed check resolved by a decisive investigation no longer blocks: READY", () => {
+  assert.equal(
+    decideOutcome({ classify: classify("alpha"), extract: extract("done"), check: check("done", ["fail"]), investigate: investigate("done", ["required_field:k0"]) }),
+    "READY",
+  );
+});
+
+test("one unresolved failure still blocks", () => {
+  assert.equal(
+    decideOutcome({ classify: classify("alpha"), extract: extract("done"), check: check("done", ["fail", "fail"]), investigate: investigate("done", ["required_field:k0"]) }),
+    "BLOCKED",
+  );
+});
+
+test("a resolution from a stub investigation counts for nothing", () => {
+  assert.equal(
+    decideOutcome({ classify: classify("alpha"), extract: extract("done"), check: check("done", ["fail"]), investigate: investigate("stub", ["required_field:k0"]) }),
+    "BLOCKED",
+  );
 });

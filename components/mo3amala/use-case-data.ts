@@ -6,6 +6,7 @@ import { getBrowserSupabase } from "@/app/_lib/supabase-browser"
 import { getBrief } from "@/lib/queries/brief.ts"
 import type { BriefView } from "@/lib/queries/brief-types.ts"
 import { getCaseDetail, listCases } from "@/lib/queries/cases.ts"
+import { getThread, type Thread } from "@/lib/queries/thread.ts"
 import { FIXTURE_BRIEF, FIXTURE_DETAIL, FIXTURE_LIST_ITEM, fixturesEnabled } from "@/lib/queries/fixture.ts"
 import type { CaseDetail, CaseListItem } from "@/lib/queries/types.ts"
 import type { Result } from "@/lib/result"
@@ -115,5 +116,18 @@ export function useBrief(caseId: string) {
     () => (fixturesEnabled() && caseId === FIXTURE_BRIEF.caseId ? FIXTURE_BRIEF : null),
     [{ table: "briefs", filter: `case_id=eq.${caseId}` }, { table: "citations" }],
     `brief-${caseId}`
+  )
+}
+
+/** Barry's conversation and memory on a case, refreshed when either changes. */
+export function useThread(caseId: string) {
+  return useLive<Thread>(
+    (sb) => getThread(sb, caseId),
+    () => null,
+    [
+      { table: "barry_messages", filter: `case_id=eq.${caseId}` },
+      { table: "case_memory", filter: `case_id=eq.${caseId}` },
+    ],
+    `thread-${caseId}`
   )
 }

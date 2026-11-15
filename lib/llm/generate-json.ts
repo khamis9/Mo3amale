@@ -3,7 +3,7 @@
 
 import type { z } from "zod";
 import { fail, ok, type Result } from "../result.ts";
-import type { LlmClient, LlmRequest } from "./types.ts";
+import { LLM_ERROR_CODES, type LlmClient, type LlmRequest } from "./types.ts";
 
 /** Calls the model and returns its answer parsed against `schema`. */
 export async function generateJson<T>(
@@ -17,19 +17,19 @@ export async function generateJson<T>(
   const text = res.value.text;
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start === -1 || end < start) return fail("model answer contains no JSON object");
+  if (start === -1 || end < start) return fail("model answer contains no JSON object", LLM_ERROR_CODES.badAnswer);
 
   let json: unknown;
   try {
     json = JSON.parse(text.slice(start, end + 1));
   } catch (err) {
-    return fail(`model answer is not valid JSON (${(err as Error).message})`);
+    return fail(`model answer is not valid JSON (${(err as Error).message})`, LLM_ERROR_CODES.badAnswer);
   }
 
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
-    return fail(`model answer does not match the expected shape: ${issues.join("; ")}`);
+    return fail(`model answer does not match the expected shape: ${issues.join("; ")}`, LLM_ERROR_CODES.badAnswer);
   }
   return ok(parsed.data);
 }

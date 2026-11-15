@@ -17,5 +17,8 @@
   "output_form": {
     "form_name": null,
     "fields": []
+  },
+  "drafts": {
+    "paper": "paper.special_poa.ar"
   }
 }

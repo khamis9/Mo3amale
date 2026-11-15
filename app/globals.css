@@ -120,6 +120,13 @@
   --animate-barry-scan: barry-scan 2.2s ease-in-out infinite;
   --animate-barry-dot: barry-dot 1.4s ease-in-out infinite;
 
+  /* A bar for a step in progress (Barry's work on /ask). */
+  --animate-progress-slide: progress-slide 1.3s ease-in-out infinite;
+
+  @keyframes progress-slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(350%); }
+  }
   @keyframes barry-eyes {
     0%, 92%, 100% { transform: scaleY(1); }
     95% { transform: scaleY(0.1); }
@@ -188,6 +195,28 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Printing a draft from /ask prints only the paper. */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-paper,
+  .print-paper * {
+    visibility: visible;
+  }
+  .print-paper {
+    position: fixed;
+    inset: 0;
+    max-width: none;
+    border: 0;
+    padding: 20mm;
   }
 }
 

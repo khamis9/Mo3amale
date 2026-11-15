@@ -16,15 +16,17 @@ lib/
   result.ts           Result<T>, ok(), fail()
   case-status.ts      case statuses (mirrors the DB enum); pure, usable from UI and agent
   config/             loads + validates /config with zod
-  agent/              the pipeline
-    pipeline.ts         runs stages in order, owns status transitions and the runs row
-    run-case.ts         the single entry point (wires config + Anthropic + Supabase)
+  agent/              Barry: the agent loop and the fixed pipeline, over the same stages
+    loop.ts             the agent loop: the lawyer's request -> tool calls -> a cited answer
+    pipeline.ts         the fixed intake run: every stage in order, owns status transitions
+    workspace.ts        runs and saves a stage (and what it depends on) at most once per run
+    run-case.ts         the entry points (wires config + model providers + Supabase)
     store.ts            CaseStore interface + in-memory store for tests
     outcome.ts          READY / BLOCKED / UNDETERMINED / NO_CATEGORY, from checks only
     prompts.ts          system prompts and prompt builders
-    stages/             one file per real stage (read, classify) + stubs.ts
+    stages/             one file per stage (read, classify, extract, check, investigate, brief, draft)
+    tools/              Barry's tools, built on the stages. Strict zod in/out. No send tools (rule 1).
   llm/                provider-agnostic LLM interface + one adapter per provider (see section 6)
-  tools/              (later) Barry's tools. Strict zod in/out. No send tools (rule 1).
   checks/             (later) generic check library (REQUIRED_PRESENT, RECENCY, ...). Pure functions.
   law/                (later) legal library loader + citation guard
   supabase/           db access only (server.ts is the ONLY place the service key is read)

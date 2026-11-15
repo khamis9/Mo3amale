@@ -2,6 +2,7 @@
 // typed data marked "done" (real work) or "stub" (placeholder, never verified).
 
 import type { CaseStatus } from "../../case-status.ts";
+import type { CheckResult, ConsolidatedField } from "../../checks/fields.ts";
 import type { LoadedConfig } from "../../config/schema.ts";
 import type { LlmClient } from "../../llm/types.ts";
 import type { Result } from "../../result.ts";
@@ -37,14 +38,75 @@ export interface ReadDocument {
   summary: string; // "" when unreadable
 }
 
+/** One field as seen on one document. value null = the model found nothing there.
+ *  documentId is our own metadata, never model output. Never means "verified". */
+export interface ExtractedField {
+  key: string;
+  value: string | null;
+  documentId: string;
+  page: number | null; // 1-based; null with value
+  quote: string | null; // verbatim evidence; null with value
+}
+
+/** A citation behind a brief statement. verified = the guard passed: for an article, the
+ *  span is verbatim in a reviewed article in force; for a document, the value appears
+ *  verbatim in the quote the extractor recorded for that page (not checked against the scan). */
+export interface BriefCitation {
+  id: string;
+  kind: "document" | "article";
+  documentId: string | null;
+  articleId: string | null;
+  page: number | null;
+  citedText: string;
+  verified: boolean;
+}
+
+/** Barry's brief, in the shape the workspace renders (lib/queries/brief-types.ts), plus
+ *  UNDETERMINED for a playbook the lawyer has not confirmed yet. */
+export interface BriefBody {
+  facts: { id: string; text: string; citations: string[] }[];
+  issues: {
+    id: string;
+    severity: "blocking" | "warning" | "resolved";
+    title: string;
+    text: string;
+    rule?: string;
+    resolution?: string; // for resolved issues: what settled it and why
+    route: "auto" | "client" | "lawyer";
+    citations: string[];
+  }[];
+  next_steps: string[];
+  decision: "READY" | "BLOCKED" | "NO_PLAYBOOK" | "UNDETERMINED";
+}
+
+/** A message Barry prepared. Never sent by the pipeline: only an approved approval can release it. */
+export interface Draft {
+  kind: "client_request";
+  templateId: string;
+  language: "ar" | "en" | "fr";
+  recipient: string; // the case's client name; the channel is chosen when sending
+  subject: string;
+  body: string;
+  items: string[]; // what the client is asked for, built from playbook labels only
+}
+
+/** A failed check after investigation. route "auto" = resolved by a playbook rule (never "verified");
+ *  otherwise who must act. value: the field value the resolution settles on. */
+export interface Exception {
+  checkKey: string;
+  route: "auto" | "client" | "lawyer";
+  resolution: string | null;
+  value: string | null;
+}
+
 export interface StageDataMap {
   read: { documents: ReadDocument[] };
   classify: { category: string; rawCategory: string | null; confidence: number; reason: string };
-  extract: { fields: { key: string; value: string | null; documentId: string | null; confidence: number }[] };
-  check: { checks: { key: string; status: "pass" | "warn" | "fail" }[] };
-  investigate: { exceptions: { checkKey: string; route: "auto" | "client" | "lawyer" }[] };
-  brief: { sections: { heading: string; body: string }[] };
-  draft: { drafts: { kind: string; body: string }[] };
+  extract: { fields: ExtractedField[]; skipped: { documentId: string; reason: string }[] };
+  check: { fields: ConsolidatedField[]; checks: CheckResult[] };
+  investigate: { exceptions: Exception[] };
+  brief: { body: BriefBody; citations: BriefCitation[] };
+  draft: { drafts: Draft[] };
 }
 
 export type StageOutput<N extends StageName> = { status: StageStatus; data: StageDataMap[N] };

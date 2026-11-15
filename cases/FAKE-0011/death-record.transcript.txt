@@ -1,0 +1,16 @@
+FAKE - SYNTHETIC TEST DOCUMENT
+NOT AN OFFICIAL RECORD
+
+Reference: FAKE-0011
+Document kind: death-record (civil status extract)
+
+Deceased name: FAKE Georges Khoury
+Father's name: FAKE Antoine Khoury
+Mother's name: FAKE Rita Saliba
+Registry identifier: FAKE-REG-011 (Achrafieh)
+Date of death: 2026-03-02
+Place of death: Beirut
+Marital status: Married
+
+All names and identifiers on this page are invented.
+Page 1 - FAKE fixture. No signatures or seals.
