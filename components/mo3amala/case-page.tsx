@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AppShell } from "./app-shell"
+import { ApprovalsWaitingLink } from "./approvals-waiting-link"
 import { BarryAvatar } from "./barry-avatar"
 import { BarryStatusLine } from "./barry-status-line"
 import { BriefPane } from "./brief-pane"
@@ -135,7 +136,7 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
                 </SheetBody>
               </SheetContent>
             </Sheet>
-            <Button disabled>Drafts waiting</Button>
+            {!detail.isFixture && <ApprovalsWaitingLink caseId={detail.id} />}
           </>
         }
       />

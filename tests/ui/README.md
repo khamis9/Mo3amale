@@ -1,0 +1,1 @@
+Approvals screen helpers and tests: `seed-approval.mts` inserts one FAKE pending approval (as the agent); `approvals-flow.test.mts` drives the real lock with the same `lib/queries/approvals.ts` calls the UI makes; `approval-view.test.mts` is DB-free.

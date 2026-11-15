@@ -16,7 +16,7 @@ export type Load<T> =
   | { status: "signed-out" }
   | { status: "ready"; data: T }
 
-interface Watch {
+export interface Watch {
   table: string
   filter?: string
 }
@@ -25,12 +25,12 @@ interface Watch {
  * Loads data with the browser (anon + user session) client and refetches silently
  * whenever one of the watched tables changes (Supabase Realtime).
  */
-function useLive<T>(
+export function useLive<T>(
   load: (supabase: SupabaseClient) => Promise<Result<T>>,
   offline: () => T | null,
   watch: Watch[],
   key: string
-): { state: Load<T>; retry: () => void } {
+): { state: Load<T>; retry: () => void; refresh: () => void } {
   const [state, setState] = useState<Load<T>>({ status: "loading" })
   const loadRef = useRef(load)
   const offlineRef = useRef(offline)
@@ -80,7 +80,8 @@ function useLive<T>(
     }
   }, [run, key])
 
-  return { state, retry: () => void run("retry") }
+  // refresh: refetch without a loading flash (e.g. right after the user's own write).
+  return { state, retry: () => void run("retry"), refresh: () => void run("silent") }
 }
 
 export function useCaseList() {
