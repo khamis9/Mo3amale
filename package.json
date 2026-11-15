@@ -14,7 +14,8 @@
     "agent": "node --conditions=react-server --env-file-if-exists=.env.local scripts/run-case.mts",
     "ask": "node --conditions=react-server --env-file-if-exists=.env.local scripts/ask.mts",
     "send": "node --conditions=react-server --env-file-if-exists=.env.local scripts/send-approved.mts",
-    "playground": "node --conditions=react-server --env-file-if-exists=.env.local scripts/playground/server.mts"
+    "playground": "node --conditions=react-server --env-file-if-exists=.env.local scripts/playground/server.mts",
+    "eval:export": "node --conditions=react-server scripts/eval-export.mts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

@@ -1,0 +1,6 @@
+{
+  "_status": "to confirm with the lawyer",
+  "_note": "Human cost per file. null = not yet confirmed. Never invent these; the page shows 'not set' until the lawyer gives real figures.",
+  "humanMinutesPerFile": null,
+  "hourlyRateUsd": null
+}

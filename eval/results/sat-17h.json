@@ -1,0 +1,33 @@
+{
+  "label": "sat-17h",
+  "ranAt": "2026-11-14T15:34:02.313Z",
+  "model": "qwen/qwen3.8-27b",
+  "cases": [
+    {
+      "caseId": "FAKE-0001",
+      "category": "inheritance-fake",
+      "passed": true,
+      "human": "none",
+      "costUsd": 0.004583,
+      "durationSec": null,
+      "failures": [],
+      "isFake": true
+    },
+    {
+      "caseId": "FAKE-0002",
+      "category": "inheritance-fake",
+      "passed": false,
+      "human": "agent_could_not",
+      "costUsd": 0.0023,
+      "durationSec": null,
+      "failures": [
+        "field:registry_id",
+        "field:death_date",
+        "field:deceased_name",
+        "unexpected_flags",
+        "status"
+      ],
+      "isFake": true
+    }
+  ]
+}
