@@ -91,8 +91,19 @@ export interface Workspace {
   running(): StageName | null;
 }
 
-/** A workspace over one case for one run. */
-export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseStore, ids: RunIds, memory: MatterMemory = { messages: [], items: [] }): Workspace {
+/** Transcripts already read, by document id and file: a document's file never changes, so a later request
+ *  on the same case skips the vision call. Lives as long as the server process. */
+const TRANSCRIPTS = new Map<string, string>();
+
+/** A workspace over one case for one run. `transcriptCache` defaults to the process-wide one; tests pass their own. */
+export function createWorkspace(
+  state: CaseState,
+  ctx: RunContext,
+  store: CaseStore,
+  ids: RunIds,
+  memory: MatterMemory = { messages: [], items: [] },
+  transcriptCache: Map<string, string> = TRANSCRIPTS,
+): Workspace {
   let current: StageName | null = null;
   const ws: Workspace = {
     state,
@@ -107,6 +118,12 @@ export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseSt
       if (cached !== undefined) return ok(cached);
       const doc = state.documents.find((d) => d.id === documentId);
       if (!doc) return fail(`no document "${documentId}" in this case. Ids: ${state.documents.map((d) => d.id).join(", ")}`);
+      const key = `${doc.id} ${doc.storagePath ?? ""}`;
+      const known = transcriptCache.get(key);
+      if (known !== undefined) {
+        ws.transcripts.set(doc.id, known);
+        return ok(known);
+      }
       if (!doc.storagePath || !doc.mimeType || !ctx.llm.supports("transcribe", doc.mimeType)) {
         return fail(`${doc.fileName ?? doc.id} can't be read: unsupported file type ${doc.mimeType ?? "unknown"}`);
       }
@@ -124,6 +141,7 @@ export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseSt
       );
       if (!answer.ok) return answer;
       ws.transcripts.set(doc.id, answer.value.text);
+      transcriptCache.set(key, answer.value.text);
       return ok(answer.value.text);
     },
     memory,

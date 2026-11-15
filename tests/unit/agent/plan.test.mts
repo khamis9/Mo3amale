@@ -28,11 +28,11 @@ test("live progress reads only the latest run's steps and its latest plan", () =
   const p = toProgress([
     { event_type: "barry_step", detail: { runId: "old", n: 1, title: "Old", ok: true } },
     { event_type: "barry_plan", detail: { runId: "new", plan: plan() } },
-    { event_type: "barry_step", detail: { runId: "new", n: 1, title: "Read a document in full", why: "FAKE", ok: true, planStep: 1 } },
+    { event_type: "barry_step", detail: { runId: "new", n: 1, title: "Read documents in full", why: "FAKE", ok: true, planStep: 1 } },
     { event_type: "barry_step", detail: { runId: "new", n: 2, title: "Searched", ok: false, planStep: null } },
   ]);
   assert.equal(p.runId, "new");
-  assert.deepEqual(p.steps.map((s) => [s.n, s.title, s.ok, s.planStep]), [[1, "Read a document in full", true, 1], [2, "Searched", false, null]]);
+  assert.deepEqual(p.steps.map((s) => [s.n, s.title, s.ok, s.planStep]), [[1, "Read documents in full", true, 1], [2, "Searched", false, null]]);
   assert.equal(p.plan?.goal, "FAKE: prepare the filing");
   assert.deepEqual(toProgress([]), { runId: null, steps: [], plan: null });
 });

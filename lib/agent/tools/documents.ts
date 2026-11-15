@@ -2,6 +2,7 @@
 // Full texts are what Barry's quotes are checked against (check_against, the answer guard).
 
 import { z } from "zod";
+import { fail } from "../../result.ts";
 import { NoInput, reply } from "./shared.ts";
 import { defineTool } from "./types.ts";
 
@@ -27,15 +28,26 @@ export const readDocuments = defineTool({
 
 export const readDocument = defineTool({
   name: "read_document",
-  title: "Read a document in full",
-  description: "The full text of one document, exactly as written. Use it to read closely and to quote evidence for check_against or your answer.",
-  inputExample: { document_id: "<id from case_overview>" },
-  input: z.object({ document_id: z.string().min(1) }).strict(),
-  async run({ document_id }, ctx) {
-    const text = await ctx.workspace.transcribe(document_id);
-    if (!text.ok) return text;
-    const doc = ctx.workspace.state.documents.find((d) => d.id === document_id);
-    return reply({ document_id, file: doc?.fileName ?? null, text: text.value });
+  title: "Read documents in full",
+  summary: "The full text of one or more documents, exactly as written: give document_ids (all you need, in one call).",
+  description: "The full text of documents, exactly as written. Read every document you need in one call by listing their ids. Use it to read closely and to quote evidence.",
+  inputExample: { document_ids: ["<id>", "<id>"] },
+  input: z
+    .object({ document_id: z.string().min(1).optional(), document_ids: z.array(z.string().min(1)).min(1).max(20).optional() })
+    .strict()
+    .refine((x) => x.document_id || x.document_ids, "give document_ids"),
+  async run(input, ctx) {
+    const ids = [...new Set([...(input.document_ids ?? []), ...(input.document_id ? [input.document_id] : [])])];
+    const documents: { document_id: string; file: string | null; text: string }[] = [];
+    const failed: { document_id: string; why: string }[] = [];
+    for (const id of ids) {
+      const text = await ctx.workspace.transcribe(id);
+      const doc = ctx.workspace.state.documents.find((d) => d.id === id);
+      if (text.ok) documents.push({ document_id: id, file: doc?.fileName ?? null, text: text.value });
+      else failed.push({ document_id: id, why: text.error });
+    }
+    if (documents.length === 0) return fail(failed.map((f) => f.why).join("; "));
+    return reply({ documents, failed });
   },
 });
 

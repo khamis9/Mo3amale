@@ -49,7 +49,8 @@ function setup(script: string[]) {
     documents,
     files: { "FAKE/s1.png": new Uint8Array([1]), "FAKE/p1.png": new Uint8Array([1]) },
   });
-  const ask = (request: string) => askBarry("case-1", request, { config: fakeConfig(), providers: [provider], store, today: "2026-11-15" });
+  const transcriptCache = new Map<string, string>();
+  const ask = (request: string) => askBarry("case-1", request, { config: fakeConfig(), providers: [provider], store, today: "2026-11-15", transcriptCache });
   return { ask, calls, agent: () => calls.filter((c) => c.task === "agent") };
 }
 
@@ -189,4 +190,26 @@ test("propose_playbook turns Barry's checklist into a valid stub playbook, and n
   assert.equal(p.file, "config/mo3amle.heirs_property_sale.json");
   assert.deepEqual(p.playbook.required_documents.map((d) => [d.kind, d.label]), [["inheritance-deed", "Inheritance deed"]]);
   assert.deepEqual(p.leftOut, ["Every heir agrees to sell"]);
+});
+
+test("Barry sees the case and its documents from the first step, so he needn't call case_overview", async () => {
+  const { ask, agent } = setup([answer("ok")]);
+  await ask("What do we have?");
+  assert.match(agent()[0].prompt, /Documents \(id: kind, file\): s1: unknown, sale.png; p1: unknown, statement.png/);
+});
+
+test("read_document reads several documents in one step; a later request reuses the transcripts", async () => {
+  const { ask, calls, agent } = setup([
+    tool("read_document", { document_ids: ["s1", "p1", "nope"] }),
+    answer("Read both."),
+    tool("read_document", { document_ids: ["s1", "p1"] }),
+    answer("Read them again."),
+  ]);
+  const first = await ask("Read everything");
+  assert.ok(first.ok, first.ok ? "" : first.error);
+  assert.match(agent()[1].prompt, /"document_id":"s1".*"document_id":"p1".*"failed":\[\{"document_id":"nope"/);
+  assert.equal(calls.filter((c) => c.task === "transcribe").length, 2);
+  const second = await ask("And again");
+  assert.ok(second.ok);
+  assert.equal(calls.filter((c) => c.task === "transcribe").length, 2); // no new vision calls
 });

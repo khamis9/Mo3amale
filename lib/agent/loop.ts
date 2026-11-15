@@ -11,7 +11,7 @@ import { recall, RECALL_MESSAGES } from "./memory.ts";
 import { advancePlan, closePlan, showPlan } from "./plan.ts";
 import { attempt, createMeteredClient } from "./meter.ts";
 import { RUNNABLE_STATUSES, type PipelineDeps } from "./pipeline.ts";
-import { AGENT_SYSTEM, buildAgentPrompt, type AgentStep } from "./prompts.ts";
+import { AGENT_SYSTEM, buildAgentPrompt, caseHeader, type AgentStep } from "./prompts.ts";
 import type { RunContext } from "./stages/types.ts";
 import { TOOLS } from "./tools/catalog.ts";
 import type { Artifact, Tool } from "./tools/types.ts";
@@ -46,6 +46,7 @@ export interface AskDeps extends PipelineDeps {
   tools?: readonly Tool[]; // defaults to TOOLS; tests pass their own
   today?: string; // YYYY-MM-DD; defaults to the current date
   askedBy?: string | null; // the signed-in paralegal's user id, kept on their message
+  transcriptCache?: Map<string, string>; // defaults to the process-wide one; tests pass their own
 }
 
 const STEP_LIMIT_ANSWER = "I couldn't finish this within my step limit. What I gathered is in the steps of this run; please narrow the request or ask again.";
@@ -77,7 +78,7 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
   const startedAt = Date.now();
 
   const ctx: RunContext = { config, llm: client, loadDocumentBytes: (d) => store.loadDocumentBytes(d) };
-  const workspace = createWorkspace({ case: record, documents, results: {} }, ctx, store, { caseId, runId }, memory.value);
+  const workspace = createWorkspace({ case: record, documents, results: {} }, ctx, store, { caseId, runId }, memory.value, deps.transcriptCache);
   const today = deps.today ?? new Date().toISOString().slice(0, 10);
   const steps: AgentStep[] = [];
   const artifacts = new Map<Artifact["kind"], Artifact>();
@@ -178,7 +179,7 @@ async function loop(
     const left = maxSteps - used;
     const decision = await generateJson(
       client,
-      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, recall(workspace.memory), showPlan(workspace.plan), [...tools], steps, left) },
+      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, caseHeader(workspace.state.case, workspace.state.documents), recall(workspace.memory), showPlan(workspace.plan), [...tools], steps, left) },
       DecisionSchema,
     );
     if (!decision.ok && decision.code !== LLM_ERROR_CODES.badAnswer) return decision; // outage, refusal, truncation

@@ -129,6 +129,16 @@ const OLD_OUTPUT_CHARS = 400;
 /** How many of the latest steps keep their full result. */
 const FULL_STEPS = 2;
 
+/** The case as Barry sees it from the first step: who, what, and its documents with their ids. */
+export function caseHeader(c: { reference: string; clientName: string; summary: string | null }, documents: { id: string; kind: string; fileName: string | null }[]): string {
+  return [
+    `The case: ${c.reference}, client ${c.clientName}. Lawyer's note: ${c.summary?.trim() || "(none)"}`,
+    documents.length
+      ? `Documents (id: kind, file): ${documents.map((d) => `${d.id}: ${d.kind}, ${d.fileName ?? "no file"}`).join("; ")}`
+      : "Documents: none attached.",
+  ].join("\n");
+}
+
 type PromptTool = { name: string; description: string; summary?: string; inputExample: Record<string, unknown> };
 
 /** Longest menu line for one tool. */
@@ -145,6 +155,7 @@ export function menuLine(t: PromptTool): string {
  *  what happened so far, and the steps left. Details are on demand: every step resends the prompt. */
 export function buildAgentPrompt(
   request: string,
+  caseHeader: string,
   memory: string,
   plan: string,
   tools: PromptTool[],
@@ -160,6 +171,8 @@ export function buildAgentPrompt(
     return `Step ${i + 1}: ${s.tool} ${JSON.stringify(s.input)}\nResult: ${cut}`;
   });
   return [
+    caseHeader,
+    "",
     memory,
     "",
     `The lawyer's request now: ${request}`,

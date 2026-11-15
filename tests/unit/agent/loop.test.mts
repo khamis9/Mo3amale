@@ -71,7 +71,8 @@ function setup(script: string[], opts: { status?: "QUEUED" | "COMPLETED"; config
     documents,
     files: { "FAKE/d1.png": new Uint8Array([1]) },
   });
-  const ask = (request: string) => askBarry("case-1", request, { config: opts.config ?? config(), providers: [provider], store, today: "2026-11-15" });
+  const transcriptCache = new Map<string, string>(); // one per setup: shared across its requests, not across tests
+  const ask = (request: string) => askBarry("case-1", request, { config: opts.config ?? config(), providers: [provider], store, today: "2026-11-15", transcriptCache });
   return { store, calls, ask, agentCalls: () => calls.filter((c) => c.task === "agent") };
 }
 
@@ -138,7 +139,7 @@ test("with no usable playbook, Barry builds his own checklist and code checks hi
   assert.equal(c.checklist.basis, "judgment");
   assert.match(agentCalls()[1].prompt, /your judgment, not office practice/);
   assert.equal(r.value.citations[0].verified, true); // quotes check against the full transcript too
-  assert.deepEqual(r.value.steps.map((s) => s.title), ["Worked out what this matter requires", "Read a document in full", "Checked the file against the checklist"]);
+  assert.deepEqual(r.value.steps.map((s) => s.title), ["Worked out what this matter requires", "Read documents in full", "Checked the file against the checklist"]);
 });
 
 test("an empty office playbook is no gate: check_requirements points Barry to build_checklist", async () => {
@@ -238,7 +239,7 @@ test("a plan is made, followed by plan_step, closed with the answer, and reporte
 
   // Live progress: one barry_step event per step, and the plan as it moved.
   const live = store.audits.filter((a) => a.eventType === "barry_step").map((a) => [a.detail.n, a.detail.title, a.detail.runId]);
-  assert.deepEqual(live, [[1, "Made a plan", r.value.runId], [2, "Looked at the case", r.value.runId], [3, "Read a document in full", r.value.runId]]);
+  assert.deepEqual(live, [[1, "Made a plan", r.value.runId], [2, "Looked at the case", r.value.runId], [3, "Read documents in full", r.value.runId]]);
   assert.ok(store.audits.filter((a) => a.eventType === "barry_plan").length >= 3);
 });
 
