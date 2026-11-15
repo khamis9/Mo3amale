@@ -1,19 +1,19 @@
 "use client"
 
-import { useEffect, useState, useTransition } from "react"
-import Link from "next/link"
+import { useCallback, useEffect, useState, useTransition } from "react"
 import { CircleHelp, Gavel, LoaderCircle, Notebook, Pin, Send } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { getBrowserSupabase } from "@/app/_lib/supabase-browser"
-import { askBarryAction } from "@/app/ask/actions"
-import type { RememberedItem } from "@/lib/queries/thread.ts"
+import { askBarryAction, getAskThreadAction, listAskCasesAction } from "@/app/ask/actions"
+import type { CaseListItem } from "@/lib/queries/types.ts"
+import type { RememberedItem, Thread } from "@/lib/queries/thread.ts"
 import { BarryAvatar } from "./barry-avatar"
 import { BarryStatusLine } from "./barry-status-line"
 import { BarryThread } from "./barry-thread"
+import { CaseDocuments } from "./case-documents"
 import { EmptyState } from "./empty-state"
-import { useCaseList, useThread } from "./use-case-data"
+import { useBarryProgress } from "./use-barry-progress"
 
 const SUGGESTIONS = [
   "What documents are missing?",
@@ -25,9 +25,19 @@ const SUGGESTIONS = [
 
 const MEMORY_ICON: Record<RememberedItem["kind"], LucideIcon> = { fact: Pin, decision: Gavel, question: CircleHelp, note: Notebook }
 
-async function accessToken(): Promise<string> {
-  const { data } = (await getBrowserSupabase()?.auth.getSession()) ?? { data: { session: null } }
-  return data.session?.access_token ?? ""
+type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T }
+
+/** Loads through a server action; `retry` reloads without flashing the loading state. */
+function useServerLoad<T>(load: () => Promise<{ ok: true; value: T } | { ok: false; error: string }>): { state: Load<T>; retry: () => void } {
+  const [state, setState] = useState<Load<T>>({ status: "loading" })
+  const run = useCallback(async () => {
+    const r = await load()
+    setState(r.ok ? { status: "ready", data: r.value } : { status: "error", message: r.error })
+  }, [load])
+  useEffect(() => {
+    queueMicrotask(() => void run())
+  }, [run])
+  return { state, retry: () => void run() }
 }
 
 /** Seconds since `running` became true, ticking once a second. */
@@ -70,23 +80,24 @@ function Memory({ items }: { items: RememberedItem[] }) {
 
 /** One case's conversation with Barry: the thread, the request box and his memory. */
 function Matter({ caseId }: { caseId: string }) {
-  const thread = useThread(caseId)
+  const thread = useServerLoad<Thread>(useCallback(() => getAskThreadAction(caseId), [caseId]))
   const [request, setRequest] = useState("")
   const [asked, setAsked] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
   const elapsed = useElapsed(pending)
+  const live = useBarryProgress(caseId, pending)
 
   const ask = () =>
     start(async () => {
       const text = request.trim()
       setError(null)
       setAsked(text)
-      const r = await askBarryAction(await accessToken(), caseId, text)
+      const r = await askBarryAction(caseId, text)
       setAsked(null)
       if (r.ok) setRequest("")
       else setError(r.error)
-      thread.retry() // Realtime may be off for these tables: reload the thread either way.
+      thread.retry()
     })
 
   const data = thread.state.status === "ready" ? thread.state.data : null
@@ -118,7 +129,7 @@ function Matter({ caseId }: { caseId: string }) {
         ) : thread.state.status === "error" ? (
           <p className="text-sm text-danger">Couldn&apos;t load the conversation: {thread.state.message}</p>
         ) : data && (data.messages.length > 0 || asked !== null) ? (
-          <BarryThread messages={data.messages} pendingRequest={asked} />
+          <BarryThread messages={data.messages} pendingRequest={asked} live={live} />
         ) : (
           <EmptyState
             tone="barry"
@@ -171,7 +182,9 @@ function Matter({ caseId }: { caseId: string }) {
         </div>
       </section>
 
-      <aside aria-label="What Barry remembers" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5 lg:sticky lg:top-20">
+      <aside aria-label="The case" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5 lg:sticky lg:top-20">
+        <CaseDocuments caseId={caseId} />
+        <div className="border-t border-line" />
         <h2 className="text-sm font-semibold text-ink">What Barry remembers</h2>
         <p className="text-[13px] text-ink-muted">Facts, decisions and open questions he kept from your conversations. Context, not verified evidence.</p>
         {data ? <Memory items={data.memory} /> : <Skeleton className="h-16 w-full" />}
@@ -182,23 +195,10 @@ function Matter({ caseId }: { caseId: string }) {
 
 /** /ask: pick a case, then work with Barry on it. */
 export function AskBarry() {
-  const cases = useCaseList()
+  const cases = useServerLoad<CaseListItem[]>(listAskCasesAction)
   const [caseId, setCaseId] = useState("")
   const list = cases.state.status === "ready" ? cases.state.data.filter((c) => !c.isFixture) : []
   const selected = caseId || list[0]?.id || ""
-
-  if (cases.state.status === "signed-out") {
-    return (
-      <EmptyState
-        className="mt-8"
-        tone="barry"
-        icon={<BarryAvatar size="xl" decorative />}
-        title="Sign in to ask Barry"
-        description="Barry works only for the office's paralegals."
-        action={<Button asChild><Link href="/login">Sign in</Link></Button>}
-      />
-    )
-  }
 
   return (
     <div className="mt-8 flex flex-col gap-6">
