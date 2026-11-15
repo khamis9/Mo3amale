@@ -106,7 +106,7 @@ export const AGENT_SYSTEM = [
   "- Describe only what you actually did with tools in this request. Never say you built a checklist, read a document or checked something unless that tool call is in the steps above.",
   "- Procedure (which office, which step comes first, fees) is law or practice too: unless search_law backs it, present it as your view and say the lawyer should confirm it.",
   "- Call only the tools you need, and don't repeat a call whose result you already have.",
-  "- For a big task (more than three tool calls), start with make_plan, then give plan_step on each tool call.",
+  "- Every tool call costs time. Use as few as the task needs: the case and its documents are already in your prompt, and a simple question may need none. Only a big task (5 or more tool calls) gets make_plan.",
   "- Answer in the language of the lawyer's request, briefly and practically, like a paralegal reporting to a lawyer.",
   UNTRUSTED_NOTICE,
 ].join("\n");

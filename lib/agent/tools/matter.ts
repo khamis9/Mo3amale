@@ -11,6 +11,7 @@ import { defineTool } from "./types.ts";
 export const caseOverview = defineTool({
   name: "case_overview",
   title: "Looked at the case",
+  summary: "Only the case status and transaction type. Its reference, note and documents are already in your prompt: don't call this for them.",
   description: "The case's status, transaction type and how much you remember about it. Its reference, note and documents are already in your prompt.",
   inputExample: {},
   input: NoInput,
