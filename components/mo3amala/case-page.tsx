@@ -3,7 +3,6 @@
 import { useState } from "react"
 import Link from "next/link"
 import { MessageCircle, TriangleAlert } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -110,7 +109,7 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
           {detail.playbook.version !== null && ` · v${detail.playbook.version}`}
         </span>
       )}
-      {detail.isFixture && <Badge variant="outline">FAKE demo data</Badge>}
+      {detail.isFixture && <span className="text-[13px] text-ink-muted">FAKE demo data</span>}
     </span>
   )
 
@@ -135,7 +134,7 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
                   <SheetDescription>About this case.</SheetDescription>
                 </SheetHeader>
                 <SheetBody>
-                  <ChatPane caseId={detail.id} />
+                  <ChatPane caseId={detail.id} isFixture={detail.isFixture} />
                 </SheetBody>
               </SheetContent>
             </Sheet>
@@ -149,7 +148,7 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
         {detail.isFixture ? (
           <BarryStatusLine active={false}>{statusText(detail.latestEvent)}</BarryStatusLine>
         ) : (
-          <BarryRunPanel run={run} idleText={statusText(detail.latestEvent)} />
+          <BarryRunPanel run={run} caseId={detail.id} idleText={statusText(detail.latestEvent)} />
         )}
       </div>
 
@@ -162,7 +161,7 @@ function CaseWorkspace({ detail }: { detail: CaseDetail }) {
           <BriefPane caseId={detail.id} documents={detail.documents} caseStatus={detail.status} />
         </div>
         <div className="hidden min-w-0 xl:block">
-          <ChatPane caseId={detail.id} />
+          <ChatPane caseId={detail.id} isFixture={detail.isFixture} />
         </div>
       </div>
 

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { LogOut, Palette } from "lucide-react"
+import { usePathname, useRouter } from "next/navigation"
+import { LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -25,6 +25,7 @@ function initials(email: string) {
 
 export function UserMenu() {
   const router = useRouter()
+  const pathname = usePathname()
   // NEXT_PUBLIC_* values are inlined at build time, so server and client agree.
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   const [session, setSession] = useState<Session>(configured ? { state: "loading" } : { state: "signed-out" })
@@ -47,6 +48,18 @@ export function UserMenu() {
       sub.subscription.unsubscribe()
     }
   }, [])
+
+  // Every page wears the AppShell, so this is the one place that sends signed-out visitors to
+  // /login. The session lives in localStorage, which a server proxy cannot see. The FAKE
+  // fixture demo and the public style guide stay open.
+  const gated = configured && process.env.NEXT_PUBLIC_DEMO_FIXTURES !== "1" && pathname !== "/design"
+  const signedOut = session.state === "signed-out"
+  useEffect(() => {
+    if (gated && signedOut) {
+      const query = typeof window === "undefined" ? "" : window.location.search
+      router.replace(`/login?next=${encodeURIComponent(pathname + query)}`)
+    }
+  }, [gated, signedOut, pathname, router])
 
   async function signOut() {
     await getBrowserSupabase()?.auth.signOut()
@@ -81,12 +94,6 @@ export function UserMenu() {
       <DropdownMenuContent>
         <DropdownMenuLabel className="truncate">{session.email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/design">
-            <Palette aria-hidden />
-            Design system
-          </Link>
-        </DropdownMenuItem>
         <DropdownMenuItem onSelect={signOut}>
           <LogOut aria-hidden />
           Sign out

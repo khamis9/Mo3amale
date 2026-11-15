@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState, useTransition } from "react"
+import { useSearchParams } from "next/navigation"
 import { CircleHelp, Gavel, LoaderCircle, Notebook, Pin, Send } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -8,11 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { askBarryAction, getAskThreadAction, listAskCasesAction } from "@/app/ask/actions"
 import type { CaseListItem } from "@/lib/queries/types.ts"
 import type { RememberedItem, Thread } from "@/lib/queries/thread.ts"
+import { AppShell } from "./app-shell"
 import { BarryAvatar } from "./barry-avatar"
 import { BarryStatusLine } from "./barry-status-line"
 import { BarryThread } from "./barry-thread"
 import { CaseDocuments } from "./case-documents"
 import { EmptyState } from "./empty-state"
+import { PageHeader } from "./page-header"
 import { useBarryProgress } from "./use-barry-progress"
 
 const SUGGESTIONS = [
@@ -79,7 +82,7 @@ function Memory({ items }: { items: RememberedItem[] }) {
 }
 
 /** One case's conversation with Barry: the thread, the request box and his memory. */
-function Matter({ caseId }: { caseId: string }) {
+function Matter({ caseId, compact = false }: { caseId: string; compact?: boolean }) {
   const thread = useServerLoad<Thread>(useCallback(() => getAskThreadAction(caseId), [caseId]))
   const [request, setRequest] = useState("")
   const [asked, setAsked] = useState<string | null>(null)
@@ -110,8 +113,8 @@ function Matter({ caseId }: { caseId: string }) {
         : "What do you need on this matter?"
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
-      <section aria-label="Conversation with Barry" className="flex min-w-0 flex-col gap-5 rounded-lg border border-line bg-surface p-5">
+    <div className={compact ? "flex flex-col gap-4" : "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]"}>
+      <section aria-label="Conversation with Barry" className={`flex min-w-0 flex-col gap-5 rounded-lg border border-line bg-surface ${compact ? "p-4" : "p-5"}`}>
         <div className="flex flex-col gap-3">
           <BarryStatusLine active={pending} className="w-fit max-w-full">{line}</BarryStatusLine>
           {pending && (
@@ -148,11 +151,11 @@ function Matter({ caseId }: { caseId: string }) {
         )}
 
         <div className="flex flex-col gap-2 border-t border-line pt-4">
-          <label htmlFor="ask-request" className="sr-only">Your request to Barry</label>
+          <label htmlFor={compact ? `ask-request-${caseId}` : "ask-request"} className="sr-only">Your request to Barry</label>
           <textarea
-            id="ask-request"
+            id={compact ? `ask-request-${caseId}` : "ask-request"}
             dir="auto"
-            rows={3}
+            rows={compact ? 2 : 3}
             value={request}
             onChange={(e) => setRequest(e.target.value)}
             onKeyDown={(e) => {
@@ -163,7 +166,7 @@ function Matter({ caseId }: { caseId: string }) {
             className="resize-y rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
           />
           <div className="flex flex-wrap items-center gap-1.5">
-            {SUGGESTIONS.map((s) => (
+            {(compact ? SUGGESTIONS.slice(0, 3) : SUGGESTIONS).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -182,9 +185,13 @@ function Matter({ caseId }: { caseId: string }) {
         </div>
       </section>
 
-      <aside aria-label="The case" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5 lg:sticky lg:top-20">
-        <CaseDocuments caseId={caseId} />
-        <div className="border-t border-line" />
+      <aside aria-label="The case" className={compact ? "flex flex-col gap-3 rounded-lg border border-line bg-surface p-4" : "flex flex-col gap-3 rounded-lg border border-line bg-surface p-5 lg:sticky lg:top-20"}>
+        {!compact && (
+          <>
+            <CaseDocuments caseId={caseId} />
+            <div className="border-t border-line" />
+          </>
+        )}
         <h2 className="text-sm font-semibold text-ink">What Barry remembers</h2>
         <p className="text-[13px] text-ink-muted">Facts, decisions and open questions he kept from your conversations. Context, not verified evidence.</p>
         {data ? <Memory items={data.memory} /> : <Skeleton className="h-16 w-full" />}
@@ -193,38 +200,55 @@ function Matter({ caseId }: { caseId: string }) {
   )
 }
 
-/** /ask: pick a case, then work with Barry on it. */
-export function AskBarry() {
+/** Barry's conversation scoped to one case, sized for the case page's side column. No case picker. */
+export function CaseAsk({ caseId }: { caseId: string }) {
+  return <Matter caseId={caseId} compact />
+}
+
+/** The /ask page: breadcrumbs follow the chosen case; ?case=<id> preselects it. */
+export function AskBarryPage() {
+  const preselected = useSearchParams().get("case") ?? ""
   const cases = useServerLoad<CaseListItem[]>(listAskCasesAction)
-  const [caseId, setCaseId] = useState("")
+  const [picked, setPicked] = useState("")
   const list = cases.state.status === "ready" ? cases.state.data.filter((c) => !c.isFixture) : []
-  const selected = caseId || list[0]?.id || ""
+  const wanted = picked || preselected
+  const selected = list.find((c) => c.id === wanted)?.id ?? list[0]?.id ?? ""
+  const current = list.find((c) => c.id === selected)
+  const crumbs = current
+    ? [{ label: "Cases", href: "/cases" }, { label: current.ref, href: `/cases/${current.id}` }, { label: "Ask Barry" }]
+    : [{ label: "Cases", href: "/cases" }, { label: "Ask Barry" }]
 
   return (
-    <div className="mt-8 flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="ask-case" className="text-sm font-semibold text-ink">Matter</label>
-        {cases.state.status === "loading" ? (
-          <Skeleton className="h-10 w-72" />
-        ) : cases.state.status === "error" ? (
-          <p className="text-sm text-danger">{cases.state.message}</p>
-        ) : list.length === 0 ? (
-          <p className="text-sm text-ink-muted">No cases in your queue yet.</p>
-        ) : (
-          <select
-            id="ask-case"
-            value={selected}
-            onChange={(e) => setCaseId(e.target.value)}
-            className="h-10 min-w-72 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink"
-          >
-            {list.map((c) => (
-              <option key={c.id} value={c.id}>{c.ref} · {c.clientName}</option>
-            ))}
-          </select>
-        )}
+    <AppShell breadcrumbs={crumbs} width="wide">
+      <PageHeader
+        title="Ask Barry"
+        description="Your paralegal. Ask what's missing, to analyse a case, or to draft the paper: he picks his own tools, cites what he relies on, and leaves every draft for you to verify."
+      />
+      <div className="mt-8 flex flex-col gap-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="ask-case" className="text-sm font-semibold text-ink">Matter</label>
+          {cases.state.status === "loading" ? (
+            <Skeleton className="h-10 w-72" />
+          ) : cases.state.status === "error" ? (
+            <p className="text-sm text-danger">{cases.state.message}</p>
+          ) : list.length === 0 ? (
+            <p className="text-sm text-ink-muted">No cases in your queue yet.</p>
+          ) : (
+            <select
+              id="ask-case"
+              value={selected}
+              onChange={(e) => setPicked(e.target.value)}
+              className="h-10 min-w-72 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink"
+            >
+              {list.map((c) => (
+                <option key={c.id} value={c.id}>{c.ref} · {c.clientName}</option>
+              ))}
+            </select>
+          )}
+        </div>
+        {/* Keyed by case: switching matters starts a fresh conversation view. */}
+        {selected && <Matter key={selected} caseId={selected} />}
       </div>
-      {/* Keyed by case: switching matters starts a fresh conversation view. */}
-      {selected && <Matter key={selected} caseId={selected} />}
-    </div>
+    </AppShell>
   )
 }

@@ -1,9 +1,13 @@
-import type { ReactNode } from "react"
+"use client"
+
+import { Suspense, type ReactNode } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { ChevronRight } from "lucide-react"
 import { cn } from "cn"
 import { BarryAvatar } from "./barry-avatar"
 import { UserMenu } from "./user-menu"
+import { useApprovals } from "./use-approvals"
 
 export interface Crumb {
   label: string
@@ -33,7 +37,51 @@ export function Logo({ tone = "ink", className }: { tone?: "ink" | "paper"; clas
   )
 }
 
-/** Ink top bar (logo, breadcrumbs, user menu) + content. No sidebar. */
+const NAV = [
+  { label: "Cases", href: "/cases" },
+  { label: "Ask Barry", href: "/ask" },
+  { label: "Approvals", href: "/approvals" },
+  { label: "Eval", href: "/eval" },
+] as const
+
+/** Primary navigation: one link per demo page, active state from the current path. */
+function MainNav() {
+  const pathname = usePathname()
+  // Live count of approvals waiting for a decision; silent when signed out or offline.
+  const { state } = useApprovals()
+  const pending = state.status === "ready" ? state.data.filter((a) => a.status === "pending").length : 0
+  return (
+    <nav aria-label="Main" className="min-w-0 overflow-x-auto py-1">
+      <ul className="flex items-center gap-1 text-sm">
+        {NAV.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-md px-3 whitespace-nowrap transition-colors",
+                  active ? "bg-paper/15 font-semibold text-paper" : "text-paper/70 hover:bg-paper/10 hover:text-paper",
+                )}
+              >
+                {item.label}
+                {item.href === "/approvals" && pending > 0 && (
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-paper px-1.5 text-xs leading-5 font-semibold text-ink">
+                    {pending}
+                    <span className="sr-only"> waiting</span>
+                  </span>
+                )}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+/** Ink top bar (logo, main nav, breadcrumbs, user menu) + content. No sidebar. */
 export function AppShell({ breadcrumbs = [], children, width = "default" }: AppShellProps) {
   const container = cn("mx-auto w-full px-6", width === "default" ? "max-w-[1200px]" : "max-w-[1440px]")
   // The bar keeps one width on every page, so the logo and menu don't jump between pages.
@@ -51,9 +99,19 @@ export function AppShell({ breadcrumbs = [], children, width = "default" }: AppS
           <Link href="/cases" className="flex shrink-0 rounded-md">
             <Logo tone="paper" />
           </Link>
-          {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
+          {/* usePathname() needs a boundary on dynamic routes. */}
+          <Suspense fallback={<div className="min-w-0 flex-1 lg:flex-none" />}>
+            <MainNav />
+          </Suspense>
+          {breadcrumbs.length > 0 && (
+            <div className="hidden min-w-0 lg:block">
+              <Breadcrumbs items={breadcrumbs} />
+            </div>
+          )}
           <div className="ms-auto shrink-0">
-            <UserMenu />
+            <Suspense fallback={<div aria-hidden className="size-9" />}>
+              <UserMenu />
+            </Suspense>
           </div>
         </div>
       </header>
@@ -74,8 +132,13 @@ function Breadcrumbs({ items }: { items: Crumb[] }) {
           return (
             <li key={`${item.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
               {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-paper/45 rtl:rotate-180" />}
-              {item.href && !last ? (
-                <Link href={item.href} dir="auto" className="truncate rounded-sm transition-colors hover:text-paper">
+              {item.href ? (
+                <Link
+                  href={item.href}
+                  dir="auto"
+                  aria-current={last ? "page" : undefined}
+                  className={cn("truncate rounded-sm transition-colors hover:text-paper", last && "font-semibold text-paper")}
+                >
                   {item.label}
                 </Link>
               ) : (

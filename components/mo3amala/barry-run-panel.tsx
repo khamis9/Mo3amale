@@ -1,11 +1,13 @@
 "use client"
 
+import Link from "next/link"
 import { CircleAlert, CircleCheck, CircleDashed, CircleMinus, Construction, LoaderCircle, Play, RotateCcw } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { STAGE_LABELS, STEP_WORDS, type StepState } from "@/lib/queries/run-progress.ts"
 import { BarryStatusLine } from "./barry-status-line"
+import { usePendingApprovalCount } from "./use-approvals"
 import type { BarryRun } from "./use-barry-run"
 
 /** Header action: starts a run; disabled while one is active (one run at a time). */
@@ -29,7 +31,7 @@ const STEP_STYLE: Record<StepState, { icon: LucideIcon; className: string }> = {
 }
 
 /** Barry's live status line, the stage list of the latest run, and its real error with a retry. */
-export function BarryRunPanel({ run, idleText }: { run: BarryRun; idleText: string }) {
+export function BarryRunPanel({ run, caseId, idleText }: { run: BarryRun; caseId: string; idleText: string }) {
   const { progress, busy, error } = run
   const line = busy && !progress ? "Starting a run…" : (progress?.line ?? idleText)
 
@@ -52,6 +54,8 @@ export function BarryRunPanel({ run, idleText }: { run: BarryRun; idleText: stri
         </ol>
       )}
 
+      {progress && !progress.active && !busy && !error && <NextSteps caseId={caseId} />}
+
       {error && !busy && (
         <div role="alert" className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-danger/30 bg-danger-tint p-4">
           <div className="min-w-0">
@@ -64,6 +68,22 @@ export function BarryRunPanel({ run, idleText }: { run: BarryRun; idleText: stri
           </Button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** After a finished run: where to go next. The brief is on this page; approvals have their own list. */
+function NextSteps({ caseId }: { caseId: string }) {
+  const { state } = usePendingApprovalCount(caseId)
+  const count = state.status === "ready" ? state.data : 0
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild size="sm">
+        <Link href={`/approvals?case=${encodeURIComponent(caseId)}`}>{count > 0 ? `Next: review approvals (${count})` : "Next: review approvals"}</Link>
+      </Button>
+      <Button asChild size="sm" variant="outline">
+        <a href="#brief-title">View brief</a>
+      </Button>
     </div>
   )
 }
