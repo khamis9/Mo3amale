@@ -242,6 +242,17 @@ test("a plan is made, followed by plan_step, closed with the answer, and reporte
   assert.ok(store.audits.filter((a) => a.eventType === "barry_plan").length >= 3);
 });
 
+test("tools are on demand: a short menu every step, full details only for tools already used", async () => {
+  const { ask, agentCalls } = setup([tool("case_overview"), answer("ok")]);
+  await ask("What is this case?");
+  const [first, second] = agentCalls().map((c) => c.prompt);
+  assert.match(first, /- draft_document\(title, title_en, language, lines, signature\): Write any legal paper yourself.*\{\{fact:<key>\}\}/);
+  assert.doesNotMatch(first, /Full details of the tools/);
+  assert.doesNotMatch(first, /"title_en":"Special power of attorney"/); // examples stay out until needed
+  assert.match(second, /Full details of the tools you have used in this request:\n- case_overview \{\}/);
+  assert.doesNotMatch(second, /"title_en":"Special power of attorney"/); // tools not used stay short
+});
+
 test("Barry has no tool that sends, approves or completes anything", () => {
   for (const t of TOOLS) assert.doesNotMatch(t.name, /send|approve|complete|execute|archive|pay/);
 });

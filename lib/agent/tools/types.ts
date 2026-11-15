@@ -40,6 +40,8 @@ export interface Tool {
   title: string;
   /** What it does and when to use it, for the model. */
   description: string;
+  /** One line for the tool menu Barry sees at every step; defaults to the description's first sentence. */
+  summary?: string;
   /** The input, as the model must write it (shown in the prompt). */
   inputExample: Record<string, unknown>;
   input: z.ZodType<unknown>;
@@ -51,6 +53,7 @@ export function defineTool<I>(t: {
   name: string;
   title: string;
   description: string;
+  summary?: string;
   inputExample: Record<string, unknown>;
   input: z.ZodType<I>;
   run(input: I, ctx: ToolContext): Promise<Result<ToolResult>>;

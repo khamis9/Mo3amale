@@ -129,15 +129,30 @@ const OLD_OUTPUT_CHARS = 400;
 /** How many of the latest steps keep their full result. */
 const FULL_STEPS = 2;
 
-/** The user message for one step: the task, the tools, what happened so far, and the steps left. */
+type PromptTool = { name: string; description: string; summary?: string; inputExample: Record<string, unknown> };
+
+/** Longest menu line for one tool. */
+const MENU_SUMMARY_CHARS = 160;
+
+/** One menu line: name, input names, and what it is for (the description's first sentence unless a summary is set). */
+export function menuLine(t: PromptTool): string {
+  const first = t.summary ?? t.description.split(/(?<=\.)\s/)[0];
+  const text = first.length > MENU_SUMMARY_CHARS ? `${first.slice(0, MENU_SUMMARY_CHARS - 1)}…` : first;
+  return `- ${t.name}(${Object.keys(t.inputExample).join(", ")}): ${text}`;
+}
+
+/** The user message for one step: the task, the tool menu, full details for the tools already in play,
+ *  what happened so far, and the steps left. Details are on demand: every step resends the prompt. */
 export function buildAgentPrompt(
   request: string,
   memory: string,
   plan: string,
-  tools: { name: string; description: string; inputExample: Record<string, unknown> }[],
+  tools: PromptTool[],
   steps: AgentStep[],
   stepsLeft: number,
 ): string {
+  const used = new Set(steps.map((s) => s.tool));
+  const details = tools.filter((t) => used.has(t.name));
   const transcript = steps.map((s, i) => {
     const body = s.result.ok ? JSON.stringify(s.result.output) : JSON.stringify({ error: s.result.error });
     const max = i >= steps.length - FULL_STEPS ? MAX_OUTPUT_CHARS : OLD_OUTPUT_CHARS;
@@ -149,8 +164,11 @@ export function buildAgentPrompt(
     "",
     `The lawyer's request now: ${request}`,
     "",
-    "Tools:",
-    ...tools.map((t) => `- ${t.name} ${JSON.stringify(t.inputExample)}: ${t.description}`),
+    "Tools (name, inputs, what for):",
+    ...tools.map(menuLine),
+    ...(details.length
+      ? ["", "Full details of the tools you have used in this request:", ...details.map((t) => `- ${t.name} ${JSON.stringify(t.inputExample)}: ${t.description}`)]
+      : []),
     "",
     "Your plan:",
     plan,

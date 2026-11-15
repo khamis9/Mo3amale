@@ -57,6 +57,7 @@ export const extractFacts = defineTool({
 export const findInDocuments = defineTool({
   name: "find_in_documents",
   title: "Searched the documents",
+  summary: "Find the lines of the documents that mention a name, number or word (spelling-insensitive).",
   description: "Finds the lines of the matter's documents that mention something (a name, a number, a word), ignoring spelling differences such as Arabic letter variants and digits. Reads documents in full if needed.",
   inputExample: { query: "FAKE-PLOT-512", document_ids: null },
   input: z.object({ query: z.string().min(2).max(200), document_ids: DocumentIds }).strict(),
@@ -85,6 +86,7 @@ export const findInDocuments = defineTool({
 export const compareDocuments = defineTool({
   name: "compare_documents",
   title: "Compared the documents",
+  summary: "Where the documents agree, differ only in spelling, or conflict on the same facts.",
   description: "Compares what the matter's documents say about the same facts (names, numbers, dates): where they agree, where a name is only spelled differently, and where they conflict. Reads each document's facts if needed.",
   inputExample: { document_ids: null },
   input: z.object({ document_ids: DocumentIds }).strict(),

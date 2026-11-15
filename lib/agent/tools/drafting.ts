@@ -56,6 +56,7 @@ export const draftClientRequest = defineTool({
 export const draftPaper = defineTool({
   name: "draft_paper",
   title: "Drafted the legal paper",
+  summary: "Fill the office template for this transaction type (petition, power of attorney) from the documents.",
   description: "Drafts the legal paper for this matter's transaction type (e.g. the petition or the power of attorney), filled from the documents. Blanks are left for the lawyer, who verifies every field.",
   inputExample: {},
   input: NoInput,
@@ -113,6 +114,7 @@ function knownFacts(ctx: ToolContext): KnownFact[] {
 export const draftDocument = defineTool({
   name: "draft_document",
   title: "Drafted a document from scratch",
+  summary: "Write any legal paper yourself, line by line. Never type a name, number or date: write {{fact:<key>}} (from extract_facts) or {{blank:<what is needed>}}.",
   description:
     "Write any legal paper yourself (a petition, power of attorney, contract, notice, letter), line by line, in its language. Never type a name, number or date: write {{fact:<key>}} with a key from extract_facts, extract_fields, or 'reference'/'client_name', and code fills the verified value. Write {{blank:<what is needed>}} for anything the documents don't show. Prefer draft_paper when the office has a template.",
   inputExample: {
@@ -181,6 +183,7 @@ export const writeMemo = defineTool({
 export const redline = defineTool({
   name: "redline",
   title: "Suggested edits to a document",
+  summary: "Suggest edits to a document: each original passage copied exactly, its replacement, and why.",
   description:
     "Suggest edits to a document (e.g. a contract against the office's positions): for each, the original passage copied exactly from read_document, the replacement ('' to delete) and why. Code checks every original passage is in the document.",
   inputExample: { document_id: "<id>", edits: [{ original: "<exact words>", replacement: "<new words>", reason: "<why>" }] },

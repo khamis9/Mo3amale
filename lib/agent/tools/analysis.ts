@@ -114,6 +114,7 @@ export const buildChecklistTool = defineTool({
 export const checkAgainst = defineTool({
   name: "check_against",
   title: "Checked the file against the checklist",
+  summary: "Mark each checklist item (r1, r2...) met, missing or unclear; for met, quote the proof exactly from read_document.",
   description: "Assess each item of your checklist as met, missing or unclear. For 'met', quote the words that prove it, copied exactly from read_document. Code checks every quote: a 'met' without a quote found in the document becomes 'unclear'.",
   inputExample: { results: [{ item: "r1", status: "met", evidence: [{ document_id: "<id>", quote: "<exact words>" }], note: "" }] },
   input: AssessmentInputSchema,
