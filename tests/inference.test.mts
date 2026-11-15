@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   createChatClient, createEmbeddingClient, createGuardClient,
-  createTransport, createConfiguredChatClient, parseExtraction, parseDocumentExtraction,
+  createTransport, createConfiguredChatClient, parseExtraction, parseDocumentExtraction, parseDocumentExtractionDetailed,
 } from "../lib/tools/inference.mts";
 
 const endpoint = "https://inference.example.test/v1/chat/completions";
@@ -170,4 +170,15 @@ test("document extraction attaches server provenance and rejects invented metada
   assert.equal(parse({ value: "FAKE Name", page: 1, quote: "FAKE Name" })[0].documentId, "FAKE-trusted-source");
   assert.throws(() => parse({ value: "FAKE Name", page: 1, quote: "FAKE Name", documentId: "FAKE-invented" }), /INVALID_EXTRACTION_FIELD/);
   assert.throws(() => parse({ value: "FAKE Name", page: 2, quote: "FAKE Name" }), /PAGE_REFERENCE/);
+});
+
+test("illegible abstention: null value with page and quote only when the quote says unreadable", () => {
+  const parse = (field: unknown) => parseDocumentExtractionDetailed(JSON.stringify({ fields: { date: field } }), ["date"], { id: "FAKE-src", pages: 1 });
+  const ok = parse({ value: null, page: 1, quote: "Date of death: [ILLEGIBLE IN SOURCE]" });
+  assert.equal(ok.observations[0].value, null);
+  assert.deepEqual(ok.illegible, [{ key: "date", page: 1 }]);
+  assert.deepEqual(parse({ value: null, page: null, quote: null }).illegible, []);
+  assert.throws(() => parse({ value: null, page: 1, quote: "Date of death: 2026-01-01" }), /INVALID_ABSTENTION/);
+  assert.throws(() => parse({ value: null, page: 1, quote: null }), /INVALID_ABSTENTION/);
+  assert.throws(() => parse({ value: null, page: 2, quote: "illegible" }), /INVALID_ABSTENTION/);
 });

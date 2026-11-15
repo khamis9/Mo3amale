@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { InferenceError, parseDocumentExtraction, type ChatResult, type ExtractedField, type Message } from "../tools/inference.mts";
+import { InferenceError, parseDocumentExtractionDetailed, type ChatResult, type ExtractedField, type IllegibleField, type Message } from "../tools/inference.mts";
 
 export const EXTRACTOR_VERSION = "document-fields-v4-json-instruction";
 
@@ -39,6 +39,8 @@ export type CaseResult = {
   usageStatus: "known" | "partial" | "unknown";
   /** Only set when a reply failed validation: truncated + redacted, for debugging. Never stored in the ledger. */
   rawReply?: { documentId: string; text: string };
+  /** Fields the model reported as unreadable (with page). They count as missing, so the case needs clarification. */
+  illegible?: { key: string; page: number; documentId: string }[];
 };
 export interface RunLedger {
   // Production implementation must check case existence and FAKE status before inserting.
@@ -154,6 +156,7 @@ export async function runCase(bundle: CaseBundle, category: Category, deps: {
   let failed = false;
   const errors: string[] = [];
   let rawReply: CaseResult["rawReply"];
+  const illegible: (IllegibleField & { documentId: string })[] = [];
   try {
     for (const doc of bundle.documents) {
       const configured = category.fields.filter(f => f.sources.includes(doc.kind));
@@ -193,7 +196,9 @@ export async function runCase(bundle: CaseBundle, category: Category, deps: {
       if (!usage) throw new InferenceError("USAGE_UNKNOWN");
       if (response.finishReason !== "stop") throw new InferenceError(`OUTPUT_${response.finishReason.toUpperCase()}`);
       try {
-        observations.push(...parseDocumentExtraction(response.text, keys, { id: doc.id, pages: doc.pages.length }));
+        const parsed = parseDocumentExtractionDetailed(response.text, keys, { id: doc.id, pages: doc.pages.length });
+        observations.push(...parsed.observations);
+        illegible.push(...parsed.illegible.map(i => ({ ...i, documentId: doc.id })));
       } catch (error) {
         rawReply = { documentId: doc.id, text: redactReply(response.text) };
         throw error;
@@ -215,6 +220,7 @@ export async function runCase(bundle: CaseBundle, category: Category, deps: {
     grossCostUsd: known.length === records.length ? Math.round(known.reduce((n, r) => n + r.costUsd!, 0) * 1e6) / 1e6 : null,
     netCostUsd: 0, usageStatus: known.length === records.length ? "known" : known.length ? "partial" : "unknown",
     ...(rawReply ? { rawReply } : {}),
+    ...(illegible.length ? { illegible } : {}),
   };
   await deps.ledger.finishRun(result, (Date.now() - started) / 60_000);
   return result;

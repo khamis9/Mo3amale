@@ -254,8 +254,13 @@ export type ExtractedField = {
   quote: string | null;
 };
 
-/** One document per call: its source ID is trusted server metadata, not model output. */
-export function parseDocumentExtraction(text: string, keys: string[], document: { id: string; pages: number }) {
+export type IllegibleField = { key: string; page: number };
+
+// An abstention may cite a page and quote only when the quote says the text cannot be read.
+const ILLEGIBLE_QUOTE = /illegible|unreadable|not legible|cannot be read|can't be read/i;
+
+/** One document per call: its source ID is trusted server metadata, not model output. Illegible abstentions are returned separately. */
+export function parseDocumentExtractionDetailed(text: string, keys: string[], document: { id: string; pages: number }) {
   let raw: Record<string, unknown>;
   try { raw = object(JSON.parse(text)); } catch { throw new InferenceError("INVALID_EXTRACTION_JSON"); }
   if (Object.keys(raw).length !== 1) throw new InferenceError("INVALID_EXTRACTION_FIELDS");
@@ -263,14 +268,28 @@ export function parseDocumentExtraction(text: string, keys: string[], document: 
   if (Object.keys(fields).length !== keys.length || Object.keys(fields).some(key => !keys.includes(key))) {
     throw new InferenceError("INVALID_EXTRACTION_FIELDS");
   }
+  const illegible: IllegibleField[] = [];
   const observations = keys.map(key => {
     const field = object(fields[key]);
     if (Object.keys(field).length !== 3 || ["value", "page", "quote"].some(k => !(k in field))) {
       throw new InferenceError("INVALID_EXTRACTION_FIELD");
     }
+    if (field.value === null && (field.page !== null || field.quote !== null)) {
+      if (!integer(field.page) || field.page < 1 || field.page > document.pages ||
+          typeof field.quote !== "string" || !ILLEGIBLE_QUOTE.test(field.quote)) {
+        throw new InferenceError("INVALID_ABSTENTION");
+      }
+      illegible.push({ key, page: field.page });
+      return { key, value: null, documentId: null, page: null, quote: null };
+    }
     return { key, ...field, documentId: field.value === null ? null : document.id };
   });
-  return parseExtraction(JSON.stringify({ fields: observations }), keys, [document]);
+  return { observations: parseExtraction(JSON.stringify({ fields: observations }), keys, [document]), illegible };
+}
+
+/** Same as the detailed parser, observations only. */
+export function parseDocumentExtraction(text: string, keys: string[], document: { id: string; pages: number }) {
+  return parseDocumentExtractionDetailed(text, keys, document).observations;
 }
 
 /** Independent validation: schema enforcement at the model host is insufficient. */
