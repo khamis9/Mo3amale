@@ -17,6 +17,7 @@ export interface ChatEndpoint {
   url: string;
   apiKey: string | null; // null = the server needs no key (a local model)
   timeoutMs: number; // a timed-out call may still be billed; it is never retried
+  maxRateLimitWaitMs?: number; // cumulative pacing/retry allowance for this call
   /** How this server takes the thinking switch: Groq's reasoning_effort, or the chat template
    *  flag of vLLM-style servers (our self-hosted Qwen). */
   thinkingParam?: ThinkingParam;
@@ -107,13 +108,23 @@ export async function postChat(endpoint: ChatEndpoint, call: ModelCall, req: Llm
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (endpoint.apiKey) headers.Authorization = `Bearer ${endpoint.apiKey}`;
   const body = JSON.stringify(buildChatBody(call, req, endpoint.thinkingParam));
+  const waitLimit = endpoint.maxRateLimitWaitMs ?? Infinity;
+  let waitedMs = 0;
+  const rateLimited = (wait: number) => fail(
+    `${endpoint.name}: rate limited; retry in ${Math.ceil(wait / 1000)} s (automatic wait limit reached)`,
+    LLM_ERROR_CODES.rateLimited,
+  );
 
   for (let attempt = 0; ; attempt++) {
     // Pace instead of failing: if the server said this call won't fit its budget, wait for the reset.
     const budget = budgets.get(budgetKey);
     if (budget && needed > budget.remaining) {
       const wait = budget.resetAt - now();
-      if (wait > 0 && wait <= MAX_RATE_LIMIT_WAIT_MS) await sleep(wait + 250);
+      if (wait > 0 && waitedMs + wait + 250 > waitLimit) return rateLimited(wait);
+      if (wait > 0 && wait <= MAX_RATE_LIMIT_WAIT_MS) {
+        await sleep(wait + 250);
+        waitedMs += wait + 250;
+      }
       budgets.delete(budgetKey); // the window has reset (or the wait is too long and the server decides)
     }
     let res: Response;
@@ -134,12 +145,14 @@ export async function postChat(endpoint: ChatEndpoint, call: ModelCall, req: Llm
     if (res.status === 429) {
       const wait = retryAfterMs(res.headers.get("retry-after"));
       await res.body?.cancel();
+      if (waitedMs + wait > waitLimit) return rateLimited(wait);
       if (attempt < MAX_RATE_LIMIT_RETRIES && wait <= MAX_RATE_LIMIT_WAIT_MS) {
         await sleep(wait);
+        waitedMs += wait;
         continue;
       }
       const why = wait > MAX_RATE_LIMIT_WAIT_MS ? `asked to wait ${Math.ceil(wait / 1000)} s` : `after ${attempt} retries`;
-      return fail(`${endpoint.name}: HTTP 429 rate limited (${why})`);
+      return fail(`${endpoint.name}: HTTP 429 rate limited (${why})`, LLM_ERROR_CODES.rateLimited);
     }
     if (!res.ok) return httpFailure(endpoint.name, res.status, await errorCode(res));
 

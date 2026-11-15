@@ -26,6 +26,7 @@ type Artifact = AskSummary["artifacts"][number]
 type DeliverableKind = Exclude<Artifact["kind"], "plan">
 
 const DELIVERABLE: Record<DeliverableKind, { label: string; icon: LucideIcon }> = {
+  template_document: { label: "PDF draft & JSON", icon: FilePen },
   memo: { label: "Memo", icon: NotebookPen },
   paper: { label: "Legal paper", icon: FilePen },
   checklist: { label: "Checklist", icon: ListChecks },

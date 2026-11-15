@@ -51,14 +51,14 @@
       },
       "agent": {
         "provider": "gemini",
-        "model": "gemini-3.5-flash",
+        "model": "gemini-3.6-flash",
         "max_output_tokens": 3000,
         "temperature": 0,
-        "thinking": false
+        "thinking": "low"
       },
       "qa": {
-        "provider": "groq",
-        "model": "openai/gpt-oss-20b",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
         "max_output_tokens": 2000,
         "temperature": 0,
         "thinking": "low"
@@ -86,6 +86,10 @@
       "gemini-3.5-flash": {
         "input_per_mtok_usd": 1.5,
         "output_per_mtok_usd": 9.0
+      },
+      "gemini-3.6-flash": {
+        "input_per_mtok_usd": 0.75,
+        "output_per_mtok_usd": 3.75
       }
     }
   }

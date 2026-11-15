@@ -10,6 +10,11 @@ import { writeBarryBrief } from "../barry-brief.ts";
 import { checkRedlines, DraftInputSchema, RedlineInputSchema, resolveDraft, type KnownFact } from "../drafting.ts";
 import { NoInput, playbookOf, reply } from "./shared.ts";
 import { defineTool, type ToolContext } from "./types.ts";
+import { documentTemplateMenu } from "../../drafts/template-catalog.ts";
+import { TemplateInputSchema, resolveTemplate } from "../../drafts/template-document.ts";
+import { renderTemplatePdf, templateBytes, templateHash } from "../../drafts/template-pdf.ts";
+import { documentTexts } from "./shared.ts";
+import { previousConversationState } from "../conversation-state.ts";
 
 export const writeBrief = defineTool({
   name: "write_brief",
@@ -59,11 +64,22 @@ export const draftClientRequest = defineTool({
 export const draftPaper = defineTool({
   name: "draft_paper",
   title: "Drafted the legal paper",
-  summary: "Fill the office template for this transaction type (petition, power of attorney) from the documents.",
-  description: "Drafts the legal paper for this matter's transaction type (e.g. the petition or the power of attorney), filled from the documents. Blanks are left for the lawyer, who verifies every field.",
-  inputExample: {},
-  input: NoInput,
-  async run(_input, ctx) {
+  summary: "Fill a supplied legal template as an editable PDF + JSON, or draft the category's office paper.",
+  description: "For a supplied PDF use {template_id, scope_confirmed:true, fields:[{field,value,source:'user'|'document',quote,document_id?}]}. Match scope and exclusions first; ask once if compatibility is unknown. Copy values and quotes exactly from the user's words or read documents. Reuse prior matter facts; never ask for laws. Call with fields:[] to produce an editable blank draft immediately when details are missing, then list missing fields together. Do not run classification or checks first for a supplied PDF. Successful output includes actual PDF-ready JSON and a downloadable draft artifact. Signatures remain blank. For the category's existing office paper use {}. Available PDF templates:\n" + documentTemplateMenu(),
+  inputExample: {template_id:'company_registration',scope_confirmed:true,fields:[]},
+  input: z.union([NoInput, TemplateInputSchema]),
+  async run(input, ctx) {
+    const supplied = TemplateInputSchema.safeParse(input);
+    if (supplied.success) {
+      try {
+        const { workspace } = ctx;
+        const previous = previousConversationState(workspace.memory);
+        const evidence = { userTexts: [ctx.request ?? '', ...workspace.memory.messages.filter(m=>m.role==='lawyer').map(m=>m.body), ...(previous?.facts.map(f=>f.quote)??[])], documents:documentTexts(ctx).flatMap(d=>d.texts.map(text=>({id:d.id,text}))) };
+        const draft = resolveTemplate(supplied.data, evidence, workspace.ids, templateHash(await templateBytes(supplied.data.template_id)));
+        const rendered = await renderTemplatePdf(draft);
+        return reply({template_id:rendered.draft.templateId,title:rendered.draft.title,status:rendered.draft.status,filled:rendered.draft.fields.filter(f=>f.value!==null).map(f=>({field:f.key,value:f.value,source:f.source})),missing:rendered.draft.fields.filter(f=>f.value===null).map(f=>({field:f.key,required:f.required,reason:f.reason})),downloads:['editable PDF','structured JSON'],note:'Saved in View drafts. Draft only; signatures and official-use sections remain blank.'}, {kind:'template_document',document:rendered.draft});
+      } catch (error) { return fail(error instanceof Error ? error.message : 'Could not prepare the PDF draft.'); }
+    }
     const done = await ctx.workspace.ensure("check");
     if (!done.ok) return done;
     const playbook = playbookOf(ctx);

@@ -68,13 +68,34 @@ test("a 429 waits as long as retry-after says, then succeeds", async () => {
   assert.equal(s.calls(), 2);
 });
 
+test("interactive pacing fails before submitting a call when the budget reset exceeds its wait allowance", async () => {
+  const s = scripted([{ status: 200, body: completion() }]);
+  const budgets = new Map([["test https://llm.example/v1/chat/completions", { remaining: 1, resetAt: 45_000 }]]);
+  const r = await postChat({ ...endpoint, maxRateLimitWaitMs: 10_000 }, call, req(), { ...s, budgets, now: () => 0 });
+  assert.ok(!r.ok);
+  assert.equal(r.code, "rate_limited");
+  assert.match(r.error, /retry in 45 s/);
+  assert.equal(s.calls(), 0);
+  assert.deepEqual(s.waits, []);
+  assert.equal(budgets.size, 1); // other calls must respect the same still-active limit
+});
+
+test("interactive retry allowance is cumulative across 429 responses", async () => {
+  const s = scripted([{ status: 429, headers: { "retry-after": "6" } }]);
+  const r = await postChat({ ...endpoint, maxRateLimitWaitMs: 10_000 }, call, req(), s);
+  assert.ok(!r.ok);
+  assert.equal(r.code, "rate_limited");
+  assert.deepEqual(s.waits, [6000]);
+  assert.equal(s.calls(), 2);
+});
+
 test("a 429 is retried at most MAX_RATE_LIMIT_RETRIES times, then fails without a billing code", async () => {
   const s = scripted([{ status: 429, headers: { "retry-after": "1" } }]);
   const r = await postChat(endpoint, call, req(), s);
   assert.equal(r.ok, false);
   if (!r.ok) {
     assert.match(r.error, /429/);
-    assert.equal(r.code, undefined); // refused before any work: never "usage unknown"
+    assert.equal(r.code, "rate_limited"); // refused before any work: never "usage unknown"
   }
   assert.equal(s.calls(), MAX_RATE_LIMIT_RETRIES + 1);
 });

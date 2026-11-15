@@ -1,0 +1,14 @@
+[
+  {
+    "when_all": ["inherit|succession|ميراث|إرث|ارث|أرث|تركة"],
+    "require_title_any": ["inherit|succession|ميراث|إرث|ارث|أرث|وراث"],
+    "exclude_title_any": [],
+    "reason": "Excluded a source outside the inheritance topic."
+  },
+  {
+    "when_all": ["inherit|succession|ميراث|إرث|ارث|أرث|تركة", "شيع|جعفر|shia|shiite|jaafari|jafari"],
+    "require_title_any": [],
+    "exclude_title_any": ["لغير\\s+(?:المحمديين|المسلمين)|non[- ]?muslim|sunni|سنّي|السني"],
+    "reason": "Excluded inheritance material for a different religious community."
+  }
+]

@@ -19,6 +19,8 @@ async function factsOf(ctx: ToolContext, documentId: string): Promise<Result<Doc
   if (cached) return ok(cached);
   const text = await ws.transcribe(documentId);
   if (!text.ok) return text;
+  const restored = ws.facts.get(documentId);
+  if (restored) return ok(restored);
   const doc = ws.state.documents.find((d) => d.id === documentId);
   const answer = await generateJson(
     ws.ctx.llm,
@@ -28,6 +30,8 @@ async function factsOf(ctx: ToolContext, documentId: string): Promise<Result<Doc
   if (!answer.ok) return answer;
   const facts = verifyFacts(answer.value.facts, { id: documentId, name: doc?.fileName ?? documentId, text: text.value });
   ws.facts.set(documentId, facts);
+  const saved = await ws.cacheFacts(documentId, answer.value.facts);
+  if (!saved.ok) return saved;
   return ok(facts);
 }
 

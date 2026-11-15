@@ -11,6 +11,8 @@ const GROQ_MIME_TYPES = ["image/png", "image/jpeg"] as const;
 
 /** A slow vision call may still be billed; we give up after this and never retry it. */
 const TIMEOUT_MS = 120_000;
+const TEXT_TIMEOUT_MS = 30_000;
+const MAX_AUTOMATIC_WAIT_MS = 10_000;
 
 type Env = Record<string, string | undefined>;
 
@@ -31,7 +33,9 @@ export function createGroqProvider(opts: ChatDeps & { env?: Env } = {}): LlmProv
         (a) => !(GROQ_MIME_TYPES as readonly string[]).includes(a.mimeType),
       );
       if (unsupported) return fail(`groq: cannot read ${unsupported.mimeType}`, LLM_ERROR_CODES.rejectedInput);
-      return postChat({ name: "groq", url: GROQ_CHAT_URL, apiKey: key, timeoutMs: TIMEOUT_MS, thinkingParam: "reasoning_effort" }, call, req, opts);
+      return postChat({ name: "groq", url: GROQ_CHAT_URL, apiKey: key,
+        timeoutMs: req.attachments?.length ? TIMEOUT_MS : TEXT_TIMEOUT_MS,
+        maxRateLimitWaitMs: MAX_AUTOMATIC_WAIT_MS, thinkingParam: "reasoning_effort" }, call, req, opts);
     },
   };
 }

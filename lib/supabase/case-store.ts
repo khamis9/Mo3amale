@@ -4,6 +4,7 @@ import type { MemoryKind } from "../agent/memory.ts";
 import type { CaseStore } from "../agent/store.ts";
 import type { CaseStatus } from "../case-status.ts";
 import { createServiceClient } from "./server.ts";
+import { DocumentCacheSchema } from "../agent/document-cache.ts";
 
 // Supabase implementation of CaseStore, acting as the agent (service role).
 // Writes only the columns the agent is granted; status moves go through the
@@ -19,6 +20,18 @@ function err(e: { message: string } | null): Result<void> {
 export function createSupabaseCaseStore(): CaseStore {
   const db = createServiceClient();
   return {
+    async loadDocumentCache(caseId, key) {
+      const r = await db.from("stage_results").select("data").eq("case_id", caseId)
+        .eq("stage", "document_cache").eq("data->>key", key).order("created_at", { ascending: false }).limit(1);
+      if (r.error) return fail(r.error.message);
+      if (!r.data?.length) return ok(null);
+      const parsed = DocumentCacheSchema.safeParse(r.data[0].data);
+      return parsed.success ? ok(parsed.data) : ok(null);
+    },
+    async saveDocumentCache(caseId, runId, entry) {
+      return err((await db.from("stage_results").insert({ case_id: caseId, run_id: runId,
+        stage: "document_cache", status: "done", data: entry, error: null })).error);
+    },
     async loadCase(caseId) {
       const c = await db
         .from("cases")
@@ -29,7 +42,7 @@ export function createSupabaseCaseStore(): CaseStore {
       if (!c.data) return fail(`case ${caseId} not found`);
       const d = await db
         .from("documents")
-        .select("id, kind, file_name, storage_path, mime_type")
+        .select("id, kind, file_name, storage_path, mime_type, sha256")
         .eq("case_id", caseId)
         .order("created_at", { ascending: true });
       if (d.error) return fail(d.error.message);
@@ -43,6 +56,7 @@ export function createSupabaseCaseStore(): CaseStore {
           mo3amleType: c.data.mo3amle_type,
         },
         documents: (d.data ?? []).map((row) => ({
+          sha256: row.sha256,
           id: row.id,
           kind: row.kind,
           fileName: row.file_name,

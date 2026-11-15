@@ -1,0 +1,1172 @@
+[
+  {
+    "id": "company_registration",
+    "title": "Beirut company registration application",
+    "file": "03_Company_and_Official_Forms/company_registration.pdf",
+    "scope": "Beirut Commercial Register application. Not incorporation articles, a certificate, or verified current legal requirements. Printed legal text and applicability require lawyer review.",
+    "fields": [
+      {
+        "key": "application_date",
+        "label": "application date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 350,
+            "y": 770,
+            "width": 120,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "applicant_name",
+        "label": "applicant name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 100,
+            "y": 655,
+            "width": 300,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "company_name",
+        "label": "company name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 100,
+            "y": 634,
+            "width": 130,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "partners_details",
+        "label": "partners details",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 508,
+            "width": 425,
+            "height": 27
+          }
+        ]
+      },
+      {
+        "key": "company_name_and_address",
+        "label": "company name and address",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 462,
+            "width": 425,
+            "height": 27
+          }
+        ]
+      },
+      {
+        "key": "company_activity",
+        "label": "company activity",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 416,
+            "width": 425,
+            "height": 27
+          }
+        ]
+      },
+      {
+        "key": "company_legal_form",
+        "label": "company legal form",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 369,
+            "width": 425,
+            "height": 27
+          }
+        ]
+      },
+      {
+        "key": "head_office_and_branches",
+        "label": "head office and branches",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 323,
+            "width": 425,
+            "height": 27
+          }
+        ]
+      },
+      {
+        "key": "authorised_signatories",
+        "label": "authorised signatories",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 276,
+            "width": 425,
+            "height": 27
+          }
+        ]
+      },
+      {
+        "key": "capital_and_contributions",
+        "label": "capital and contributions",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 230,
+            "width": 425,
+            "height": 27
+          }
+        ]
+      },
+      {
+        "key": "incorporation_date",
+        "label": "incorporation date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 110,
+            "y": 211,
+            "width": 300,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "filing_date",
+        "label": "filing date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 110,
+            "y": 164,
+            "width": 300,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "company_duration",
+        "label": "company duration",
+        "required": true,
+        "widgets": [
+          {
+            "x": 110,
+            "y": 118,
+            "width": 300,
+            "height": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "beneficial_owner",
+    "title": "Beneficial owner declaration",
+    "file": "03_Company_and_Official_Forms/beneficial_owner.pdf",
+    "scope": "Commercial Register declaration for one natural beneficial owner. Ownership/control classification, printed legal references and declaration must be checked by the lawyer. Signatures and control boxes remain blank.",
+    "fields": [
+      {
+        "key": "registration_number_and_place",
+        "label": "registration number and place",
+        "required": true,
+        "widgets": [
+          {
+            "x": 55,
+            "y": 709,
+            "width": 415,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "company_name",
+        "label": "company name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 55,
+            "y": 691,
+            "width": 410,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "company_legal_form",
+        "label": "company legal form",
+        "required": true,
+        "widgets": [
+          {
+            "x": 55,
+            "y": 673,
+            "width": 430,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "owner_full_name",
+        "label": "owner full name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 245,
+            "y": 630,
+            "width": 250,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "owner_birth_place",
+        "label": "owner birth place",
+        "required": true,
+        "widgets": [
+          {
+            "x": 55,
+            "y": 630,
+            "width": 120,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "owner_nationalities",
+        "label": "owner nationalities",
+        "required": true,
+        "widgets": [
+          {
+            "x": 245,
+            "y": 606,
+            "width": 200,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "owner_birth_date",
+        "label": "owner birth date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 55,
+            "y": 606,
+            "width": 120,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "owner_gender",
+        "label": "owner gender",
+        "required": true,
+        "widgets": [
+          {
+            "x": 460,
+            "y": 580,
+            "width": 58,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "ownership_acquisition_date",
+        "label": "ownership acquisition date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 55,
+            "y": 580,
+            "width": 220,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "owner_address",
+        "label": "owner address",
+        "required": true,
+        "widgets": [
+          {
+            "x": 55,
+            "y": 554,
+            "width": 462,
+            "height": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rental_registration_zahle",
+    "title": "Zahle lease registration application",
+    "file": "02_Rental_and_Property/rental_registration_zahle.pdf",
+    "scope": "Municipality of Zahle - Maalaka - Taanayel only. Application, not registration proof. Attachment boxes, stamp, signature and municipal-use section remain blank.",
+    "fields": [
+      {
+        "key": "applicant_name",
+        "label": "applicant name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 537,
+            "width": 392,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "applicant_address",
+        "label": "applicant address",
+        "required": true,
+        "widgets": [
+          {
+            "x": 256,
+            "y": 509,
+            "width": 230,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "applicant_phone",
+        "label": "applicant phone",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 509,
+            "width": 112,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "property_number",
+        "label": "property number",
+        "required": true,
+        "widgets": [
+          {
+            "x": 242,
+            "y": 463,
+            "width": 92,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "property_section",
+        "label": "property section",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 463,
+            "width": 100,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "cadastral_area",
+        "label": "cadastral area",
+        "required": true,
+        "widgets": [
+          {
+            "x": 155,
+            "y": 435,
+            "width": 300,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "notes",
+        "label": "notes",
+        "required": false,
+        "widgets": [
+          {
+            "x": 94,
+            "y": 226,
+            "width": 380,
+            "height": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rent_payment_receipt",
+    "title": "Draft rent payment receipt",
+    "file": "02_Rental_and_Property/rent_payment_receipt.pdf",
+    "scope": "Two matching receipt copies. Draft only: does not record, verify or acknowledge payment. Payment details must be explicitly supplied; signatures remain blank.",
+    "fields": [
+      {
+        "key": "amount",
+        "label": "amount",
+        "required": true,
+        "widgets": [
+          {
+            "x": 275,
+            "y": 732,
+            "width": 220,
+            "height": 16
+          },
+          {
+            "x": 275,
+            "y": 318.5,
+            "width": 220,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "currency",
+        "label": "currency",
+        "required": true,
+        "widgets": [
+          {
+            "x": 46,
+            "y": 732,
+            "width": 84,
+            "height": 16
+          },
+          {
+            "x": 46,
+            "y": 318.5,
+            "width": 84,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "received_from",
+        "label": "received from",
+        "required": true,
+        "widgets": [
+          {
+            "x": 120,
+            "y": 699,
+            "width": 380,
+            "height": 16
+          },
+          {
+            "x": 120,
+            "y": 285.5,
+            "width": 380,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "amount_in_words",
+        "label": "amount in words",
+        "required": true,
+        "widgets": [
+          {
+            "x": 104,
+            "y": 673,
+            "width": 400,
+            "height": 16
+          },
+          {
+            "x": 104,
+            "y": 259.5,
+            "width": 400,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "unit_location",
+        "label": "unit location",
+        "required": true,
+        "widgets": [
+          {
+            "x": 192,
+            "y": 647,
+            "width": 215,
+            "height": 16
+          },
+          {
+            "x": 192,
+            "y": 233.5,
+            "width": 215,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "street",
+        "label": "street",
+        "required": true,
+        "widgets": [
+          {
+            "x": 76,
+            "y": 621,
+            "width": 440,
+            "height": 16
+          },
+          {
+            "x": 76,
+            "y": 207.5,
+            "width": 440,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "building",
+        "label": "building",
+        "required": true,
+        "widgets": [
+          {
+            "x": 90,
+            "y": 595,
+            "width": 425,
+            "height": 16
+          },
+          {
+            "x": 90,
+            "y": 181.5,
+            "width": 425,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "floor",
+        "label": "floor",
+        "required": true,
+        "widgets": [
+          {
+            "x": 73,
+            "y": 569,
+            "width": 77,
+            "height": 16
+          },
+          {
+            "x": 73,
+            "y": 155.5,
+            "width": 77,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "apartment",
+        "label": "apartment",
+        "required": true,
+        "widgets": [
+          {
+            "x": 220,
+            "y": 569,
+            "width": 190,
+            "height": 16
+          },
+          {
+            "x": 220,
+            "y": 155.5,
+            "width": 190,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "rental_months",
+        "label": "rental months",
+        "required": true,
+        "widgets": [
+          {
+            "x": 145,
+            "y": 543,
+            "width": 160,
+            "height": 16
+          },
+          {
+            "x": 145,
+            "y": 129.5,
+            "width": 160,
+            "height": 16
+          },
+          {
+            "x": 319,
+            "y": 543,
+            "width": 180,
+            "height": 16
+          },
+          {
+            "x": 319,
+            "y": 129.5,
+            "width": 180,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "payment_method",
+        "label": "payment method",
+        "required": true,
+        "widgets": [
+          {
+            "x": 118,
+            "y": 517,
+            "width": 155,
+            "height": 16
+          },
+          {
+            "x": 118,
+            "y": 103.5,
+            "width": 155,
+            "height": 16
+          },
+          {
+            "x": 330,
+            "y": 517,
+            "width": 175,
+            "height": 16
+          },
+          {
+            "x": 330,
+            "y": 103.5,
+            "width": 175,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "payment_date",
+        "label": "payment date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 112,
+            "y": 490,
+            "width": 145,
+            "height": 16
+          },
+          {
+            "x": 112,
+            "y": 76.5,
+            "width": 145,
+            "height": 16
+          },
+          {
+            "x": 344,
+            "y": 490,
+            "width": 140,
+            "height": 16
+          },
+          {
+            "x": 344,
+            "y": 76.5,
+            "width": 140,
+            "height": 16
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lease_agreement_ar",
+    "title": "Arabic residential lease agreement",
+    "file": "02_Rental_and_Property/lease_agreement_ar.pdf",
+    "scope": "Preprinted residential lease with fixed three-year term, LBP currency and other fixed clauses. Never use for a commercial lease, different term/currency, or incompatible terms. Printed clauses require lawyer review; this is not a flexible contract generator.",
+    "fields": [
+      {
+        "key": "landlord_name",
+        "label": "landlord name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 503,
+            "width": 135,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "landlord_residence",
+        "label": "landlord residence",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 484,
+            "width": 95,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "landlord_street",
+        "label": "landlord street",
+        "required": true,
+        "widgets": [
+          {
+            "x": 718,
+            "y": 465,
+            "width": 70,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "landlord_building",
+        "label": "landlord building",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 465,
+            "width": 57,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "landlord_phone",
+        "label": "landlord phone",
+        "required": true,
+        "widgets": [
+          {
+            "x": 646,
+            "y": 446,
+            "width": 79,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "landlord_floor",
+        "label": "landlord floor",
+        "required": true,
+        "widgets": [
+          {
+            "x": 761,
+            "y": 446,
+            "width": 29,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "tenant_name",
+        "label": "tenant name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 405,
+            "width": 135,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "tenant_residence",
+        "label": "tenant residence",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 386,
+            "width": 47,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "tenant_street",
+        "label": "tenant street",
+        "required": true,
+        "widgets": [
+          {
+            "x": 718,
+            "y": 349,
+            "width": 70,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "tenant_building",
+        "label": "tenant building",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 349,
+            "width": 57,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "tenant_phone",
+        "label": "tenant phone",
+        "required": true,
+        "widgets": [
+          {
+            "x": 646,
+            "y": 329,
+            "width": 79,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "tenant_floor",
+        "label": "tenant floor",
+        "required": true,
+        "widgets": [
+          {
+            "x": 761,
+            "y": 329,
+            "width": 29,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "rent_amount",
+        "label": "rent amount",
+        "required": true,
+        "widgets": [
+          {
+            "x": 645,
+            "y": 295,
+            "width": 111,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "payment_schedule",
+        "label": "payment schedule",
+        "required": true,
+        "widgets": [
+          {
+            "x": 645,
+            "y": 244,
+            "width": 145,
+            "height": 23
+          }
+        ]
+      },
+      {
+        "key": "lease_start_date",
+        "label": "lease start date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 655,
+            "y": 208,
+            "width": 109,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "lease_end_date",
+        "label": "lease end date",
+        "required": true,
+        "widgets": [
+          {
+            "x": 655,
+            "y": 190,
+            "width": 109,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "unit_details",
+        "label": "unit details",
+        "required": true,
+        "widgets": [
+          {
+            "x": 645,
+            "y": 119,
+            "width": 160,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "property_number",
+        "label": "property number",
+        "required": true,
+        "widgets": [
+          {
+            "x": 750,
+            "y": 67,
+            "width": 27,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "property_city",
+        "label": "property city",
+        "required": true,
+        "widgets": [
+          {
+            "x": 704,
+            "y": 67,
+            "width": 26,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "property_district",
+        "label": "property district",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 67,
+            "width": 32,
+            "height": 14
+          }
+        ]
+      },
+      {
+        "key": "property_address",
+        "label": "property address",
+        "required": true,
+        "widgets": [
+          {
+            "x": 644,
+            "y": 49,
+            "width": 78,
+            "height": 14
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power_of_attorney_application",
+    "title": "POA application - Lebanese Embassy in Sweden",
+    "file": "01_Powers_of_Attorney/power_of_attorney_application.pdf",
+    "scope": "Application for issuance of a POA at the Lebanese Embassy in Sweden ONLY. The form explicitly says it cannot be legalised as a legal document. Never substitute for an actual power of attorney. Type checkboxes remain blank for human review.",
+    "fields": [
+      {
+        "key": "principal_name",
+        "label": "principal name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 663,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "principal_birth_date_and_place",
+        "label": "principal birth date and place",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 645,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "principal_registration_place_and_number",
+        "label": "principal registration place and number",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 625,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "principal_mother_name",
+        "label": "principal mother name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 601,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "principal_residence_and_phone",
+        "label": "principal residence and phone",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 558,
+            "width": 245,
+            "height": 38
+          }
+        ]
+      },
+      {
+        "key": "principal_lebanon_address_and_phone",
+        "label": "principal lebanon address and phone",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 520,
+            "width": 245,
+            "height": 28
+          }
+        ]
+      },
+      {
+        "key": "principal_email",
+        "label": "principal email",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 494,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "agent_name",
+        "label": "agent name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 457,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "agent_birth_date_and_place",
+        "label": "agent birth date and place",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 440,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "agent_registration_place_and_number",
+        "label": "agent registration place and number",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 418,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "agent_mother_name",
+        "label": "agent mother name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 396,
+            "width": 245,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "agent_residence_and_phone",
+        "label": "agent residence and phone",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 351,
+            "width": 245,
+            "height": 38
+          }
+        ]
+      },
+      {
+        "key": "agent_lebanon_address_and_phone",
+        "label": "agent lebanon address and phone",
+        "required": true,
+        "widgets": [
+          {
+            "x": 180,
+            "y": 312,
+            "width": 245,
+            "height": 28
+          }
+        ]
+      },
+      {
+        "key": "first_witness_name",
+        "label": "first witness name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 202,
+            "y": 265,
+            "width": 220,
+            "height": 16
+          }
+        ]
+      },
+      {
+        "key": "second_witness_name",
+        "label": "second witness name",
+        "required": true,
+        "widgets": [
+          {
+            "x": 202,
+            "y": 248,
+            "width": 220,
+            "height": 16
+          }
+        ]
+      }
+    ]
+  }
+]

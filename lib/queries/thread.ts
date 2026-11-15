@@ -37,6 +37,7 @@ function answerOf(id: string, body: string, detail: Record<string, unknown>): As
   return {
     runId: typeof d.runId === "string" ? d.runId : id,
     answer: body,
+    sources: Array.isArray(d.sources) ? d.sources : [],
     citations: Array.isArray(d.citations) ? d.citations : [],
     steps: Array.isArray(d.steps) ? d.steps.map((s) => ({ ...s, title: caseWording(String(s.title ?? "")) })) : [],
     artifacts: Array.isArray(d.artifacts) ? d.artifacts : [],

@@ -12,15 +12,21 @@ import type { Plan } from "../plan.ts";
 import type { Workspace } from "../workspace.ts";
 import type { LoadedConfig, Mo3amleConfig } from "../../config/schema.ts";
 import type { Result } from "../../result.ts";
+import type { LegalResearch, ResearchPassage } from "../../law/research.ts";
+import type { TemplateDocument } from "../../drafts/template-document.ts";
 
 export interface ToolContext {
   workspace: Workspace;
   config: LoadedConfig;
   today: string; // YYYY-MM-DD, for which law is in force
+  request?: string;
+  legalResearch?: LegalResearch;
+  researchCandidates?: Map<string, ResearchPassage>;
 }
 
 /** Something a tool made for the lawyer. Drafts only: nothing here has been sent or verified. */
 export type Artifact =
+  | { kind: "template_document"; document: TemplateDocument }
   | { kind: "paper"; paper: Paper }
   | { kind: "checklist"; checklist: Checklist }
   | { kind: "plan"; plan: Plan }

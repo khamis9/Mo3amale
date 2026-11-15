@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --env-file-if-exists=.env.local scripts/dev.mjs",
+    "dev:ui": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -13,16 +14,20 @@
     "test:unit": "node --test \"tests/unit/**/*.test.mts\"",
     "agent": "node --conditions=react-server --env-file-if-exists=.env.local scripts/run-case.mts",
     "ask": "node --conditions=react-server --env-file-if-exists=.env.local scripts/ask.mts",
+    "rag:serve": "node --env-file-if-exists=.env.local scripts/rag-server.mts",
+    "rag:check": "node --conditions=react-server --env-file-if-exists=.env.local scripts/check-rag.mts",
     "send": "node --conditions=react-server --env-file-if-exists=.env.local scripts/send-approved.mts",
     "playground": "node --conditions=react-server --env-file-if-exists=.env.local scripts/playground/server.mts",
     "eval:export": "node --conditions=react-server scripts/eval-export.mts"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
     "@supabase/supabase-js": "^2.119.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.73.0",
     "next": "16.4.6",
+    "pdf-lib": "1.17.1",
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -31,6 +36,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.1.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
@@ -38,6 +44,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.23.1",
     "shadcn": "^4.23.0",
     "supabase": "^3.1.0",

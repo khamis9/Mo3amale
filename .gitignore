@@ -45,6 +45,6 @@ next-env.d.ts
 
 # Local CLI cache and generated evaluation reports
 /supabase/.temp/
-/output/evals/
+/output/
 # superpowers plan workspaces (scratch)
 .superpowers/

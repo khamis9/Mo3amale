@@ -6,6 +6,7 @@ import { fail, ok, type Result } from "../result.ts";
 import type { BriefRecord } from "./brief-record.ts";
 import type { MatterMemory, MemoryItem, MessageRow } from "./memory.ts";
 import type { RunStatus, UsageStatus } from "./run-status.ts";
+import type { DocumentCache } from "./document-cache.ts";
 import type { CaseRecord, DocumentRecord, StageName } from "./stages/types.ts";
 
 export interface StageResultRow {
@@ -30,6 +31,8 @@ export interface RunTotals {
 }
 
 export interface CaseStore {
+  loadDocumentCache?(caseId: string, key: string): Promise<Result<DocumentCache | null>>;
+  saveDocumentCache?(caseId: string, runId: string, entry: DocumentCache): Promise<Result<void>>;
   loadCase(caseId: string): Promise<Result<{ case: CaseRecord; documents: DocumentRecord[] }>>;
   loadDocumentBytes(doc: DocumentRecord): Promise<Result<Uint8Array>>;
   /** Inserts a runs row; returns its id. */

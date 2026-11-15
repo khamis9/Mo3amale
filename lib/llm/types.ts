@@ -34,6 +34,7 @@ export type LlmStop = "end" | "truncated" | "refusal";
 
 /** Failure codes callers may branch on. */
 export const LLM_ERROR_CODES = {
+  rateLimited: "rate_limited", // refused or not submitted: no unknown billed usage
   rejectedInput: "rejected_input", // the provider refused this input (corrupt file, too large); not an outage
   truncated: "truncated",
   refusal: "refusal",

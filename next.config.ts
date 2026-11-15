@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: { '/*': ['./app/Lebanese_Legal_PDF_Templates/**/*.pdf', './config/fonts/Amiri-Regular.ttf'] },
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,

@@ -22,6 +22,8 @@ import { investigateStage } from "./stages/investigate.ts";
 import { readStage } from "./stages/read.ts";
 import type { CaseState, RunContext, Stage, StageName, StageOutput, StageResults, StageStatus } from "./stages/types.ts";
 import type { CaseStore } from "./store.ts";
+import { documentCacheKey } from "./document-cache.ts";
+import { verifyFacts, type RawFact } from "./facts.ts";
 
 /** Every stage, in order. The only list of stages: each depends only on the ones before it. */
 export const STAGES = [readStage, classifyStage, extractStage, checkStage, investigateStage, briefStage, draftStage] as const;
@@ -73,6 +75,7 @@ export function categoryOf(state: CaseState): string {
 }
 
 export interface Workspace {
+  cacheFacts(documentId: string, facts: RawFact[]): Promise<Result<void>>;
   state: CaseState;
   /** The model and files of this run, for tools that call the model themselves. */
   ctx: RunContext;
@@ -137,6 +140,12 @@ export function createWorkspace(
     }
   };
   const ws: Workspace = {
+    async cacheFacts(documentId, facts) {
+      const doc = state.documents.find((d) => d.id === documentId);
+      const text = ws.transcripts.get(documentId);
+      if (!doc || text === undefined || !store.saveDocumentCache) return ok(undefined);
+      return store.saveDocumentCache(ids.caseId, ids.runId, { key: documentCacheKey(doc, ctx.config.pipeline), documentId, text, facts });
+    },
     state,
     ctx,
     ids,
@@ -149,7 +158,15 @@ export function createWorkspace(
       if (cached !== undefined) return ok(cached);
       const doc = state.documents.find((d) => d.id === documentId);
       if (!doc) return fail(`no document "${documentId}" in this case. Ids: ${state.documents.map((d) => d.id).join(", ")}`);
-      const key = `${doc.id} ${doc.storagePath ?? ""}`;
+      const key = documentCacheKey(doc, ctx.config.pipeline);
+      if (store.loadDocumentCache) {
+        const saved = await store.loadDocumentCache(ids.caseId, key);
+        if (!saved.ok) return saved;
+        if (saved.value && saved.value.documentId === doc.id) {
+          transcriptCache.set(key, saved.value.text);
+          if (saved.value.facts) ws.facts.set(doc.id, verifyFacts(saved.value.facts, { id: doc.id, name: doc.fileName ?? doc.id, text: saved.value.text }));
+        }
+      }
       const known = transcriptCache.get(key);
       if (known !== undefined) {
         ws.transcripts.set(doc.id, known);
@@ -174,6 +191,10 @@ export function createWorkspace(
       if (!answer.ok) return answer;
       ws.transcripts.set(doc.id, answer.value.text);
       transcriptCache.set(key, answer.value.text);
+      if (store.saveDocumentCache) {
+        const saved = await store.saveDocumentCache(ids.caseId, ids.runId, { key, documentId: doc.id, text: answer.value.text });
+        if (!saved.ok) return saved;
+      }
       await screen(doc.id, key, answer.value.text);
       return ok(answer.value.text);
     },

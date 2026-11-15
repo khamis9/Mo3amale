@@ -26,7 +26,7 @@ export function createGeminiProvider(opts: ChatDeps & { env?: Env } = {}): LlmPr
       if (!key) return fail("GEMINI_API_KEY is not set (add it to .env.local, see .env.example)");
       const unsupported = (req.attachments ?? []).find((a) => !(GEMINI_MIME_TYPES as readonly string[]).includes(a.mimeType));
       if (unsupported) return fail(`${GEMINI_PROVIDER}: cannot read ${unsupported.mimeType}`, LLM_ERROR_CODES.rejectedInput);
-      // Gemini takes the OpenAI-standard reasoning_effort values ("none" turns thinking off).
+      // Gemini 3 uses low/medium/high effort; unlike 2.5 Flash, it cannot disable thinking.
       return postChat({ name: GEMINI_PROVIDER, url: GEMINI_CHAT_URL, apiKey: key, timeoutMs: TIMEOUT_MS, thinkingParam: "openai_effort" }, call, req, opts);
     },
   };

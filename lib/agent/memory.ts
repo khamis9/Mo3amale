@@ -4,6 +4,7 @@
 // they were saved, and a remembered fact is still not "verified" (CLAUDE.md rule 5).
 
 import type { ReadDocument } from "./stages/types.ts";
+import { previousConversationState } from "./conversation-state.ts";
 
 export const MEMORY_KINDS = ["fact", "decision", "question", "note"] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
@@ -53,6 +54,7 @@ export function recall(memory: MatterMemory): string {
   });
   return [
     "Earlier in this matter (context only, not evidence: re-read documents before quoting them):",
+    `Saved client assertions (unverified; reuse for draft fields with their exact quotes): ${JSON.stringify(previousConversationState(memory)?.facts ?? [])}`,
     ...(turns.length ? turns : ["(no earlier conversation)"]),
     "",
     "What you have remembered about this matter:",

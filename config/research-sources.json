@@ -1,0 +1,34 @@
+[
+  {
+    "id": "idal-sarl-registration-guide",
+    "title": "IDAL · Register a limited liability company (S.A.R.L.)",
+    "url": "https://investinlebanon.gov.lb/en/doing_business/starting_a_business/register_your_business",
+    "aliases": ["sarl", "llc", "limited liability", "محدودة المسؤولية", "ذات مسؤولية محدودة", "ذات المسؤولية المحدودة", "محدوده المسووليه", "ش.م.م"],
+    "text": "IDAL's registration guidance lists these documents for an S.A.R.L.: articles of association; subscription deed; a bank account opening request for a company under incorporation; the bank's capital-subscription confirmation; minutes of the partners meeting; registration request; commercial circular; and domiciliation documentation such as a title deed, lease, or occupancy permission. This is registration guidance rather than confirmation that this particular business satisfies every legal or licensing condition. Its applicability to a sole shareholder, the proposed capital and a home address needs practitioner review. It does not establish supplement-import or product-marketing permissions.",
+    "scope": "S.A.R.L. registration guidance only; product/import licensing and a proposed home address require separate investigation.",
+    "checkedAt": "2026-11-15",
+    "currency": "publication_update_date_not_confirmed",
+    "provenance": "official_procedure_summary",
+    "state": "summary"
+  },
+  {
+    "id":"jaafari-inheritance-kinship-classes",
+    "topics":["inherit","succession","إرث","ارث","ميراث","تركة"],
+    "title":"إرث جعفري · طبقات القرابة · مكتب السيد السيستاني",
+    "url":"https://www.sistani.org/arabic/book/13/690/",
+    "aliases":["جعفر","شيع","jaafari","jafari","shia","shiite"],
+    "text":"الأرحام في الإرث ثلاث طبقات، فلا يرث أحد الأقرباء في طبقة إلّا إذا لم يوجد للميّت أقرباء من الطبقة السابقة عليها، وترتيب الطبقات كما يلي: الطبقة الأولى: الأبوان والأولاد مهما نزلوا، فالولد وولد الولد كلاهما من الطبقة الأولى، غير أنّ الولد يمنع الحفيد والسبط عن الإرث عند اجتماعهما مع الولد.",
+    "scope":"Primary religious reference, not Lebanese legislation or a Lebanese court ruling. Excerpt on kinship classes only; local applicability and the deceased's community require lawyer confirmation. Unreviewed lead, not citable office law.",
+    "checkedAt":"2026-11-15","provenance":"primary_religious_reference","state":"reference","excerpt":true
+  },
+  {
+    "id":"jaafari-inheritance-multiple-wives",
+    "topics":["inherit","succession","إرث","ارث","ميراث","تركة"],
+    "title":"Jaafari inheritance · spouses and multiple wives · Sistani rulings 2782 and 2786",
+    "url":"https://www.sistani.org/english/book/48/8240/",
+    "aliases":["جعفر","شيع","jaafari","jafari","shia","shiite"],
+    "text":"Ruling 2786. If the deceased has more than one wife and no offspring, one-quarter of the estate must be divided equally among his wives. If he has offspring, one-eighth of the estate as per the explanation given previously must be divided equally among his wives.",
+    "scope":"Primary religious reference, not Lebanese legislation or a Lebanese court ruling. Ruling 2782 distinguishes land from other assets and the value of buildings/trees; do not apply a flat percentage to every asset. Marriage status, survival, exceptions, prior estate obligations and local applicability require lawyer review. Excerpt only; never verified office law.",
+    "checkedAt":"2026-11-15","provenance":"primary_religious_reference","state":"reference","excerpt":true
+  }
+]

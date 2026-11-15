@@ -1,0 +1,20 @@
+{
+    "is_fake":  true,
+    "variant":  "missing",
+    "reference":  "FAKE-0007",
+    "documents":  [
+                      {
+                          "kind":  "death-record",
+                          "is_fake":  true,
+                          "pages":  [
+                                        {
+                                            "file":  "death-record.png",
+                                            "sha256":  "fa7ca912e1b74794b7c84a2ac3e2133e031692ffc5e17804031572fa96899711",
+                                            "number":  1
+                                        }
+                                    ],
+                          "id":  "FAKE-0007-death-record"
+                      }
+                  ],
+    "category":  "inheritance_deed"
+}

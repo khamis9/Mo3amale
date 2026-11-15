@@ -25,11 +25,15 @@ const args = process.argv.slice(2);
 const live = args.includes("--live");
 const paced = args.includes("--paced");
 const only = args.find((a) => /^FAKE-\d{4}$/.test(a));
-const unknownArg = args.find((a) => a !== "--live" && a !== "--paced" && a !== only);
+const arabic = args.includes("--arabic");
+const unknownArg = args.find((a) => !["--live", "--offline", "--paced", "--arabic", only].includes(a));
 if (unknownArg) fail(`unknown argument: ${unknownArg}`);
+if (live && args.includes("--offline")) fail("Choose either --offline or --live");
+if (only && arabic) fail("Choose either a case reference or --arabic");
 
 const casesDir = path.join(process.cwd(), "cases");
-const references = only ? [only] : ["FAKE-0001", "FAKE-0002", "FAKE-0003", "FAKE-0004", "FAKE-0005"];
+const references = only ? [only] : (arabic ? [6, 7, 8, 9, 10] : [1, 2, 3, 4, 5])
+  .map((n) => `FAKE-${String(n).padStart(4, "0")}`);
 
 const config = await loadConfig(path.join(process.cwd(), "config"));
 if (!config.ok) fail(config.error);
@@ -96,7 +100,7 @@ if (!live) {
 }
 
 await mkdir("output/evals", { recursive: true });
-const output = `output/evals/latest-${live ? "live" : "offline"}.json`;
+const output = `output/evals/latest-${arabic ? "arabic-" : ""}${live ? "live" : "offline"}.json`;
 await writeFile(output, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({ mode: report.mode, cases: report.cases.length, passRate: report.passRate, output }, null, 2));
 

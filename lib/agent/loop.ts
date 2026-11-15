@@ -6,10 +6,13 @@
 import { generateJson } from "../llm/generate-json.ts";
 import { LLM_ERROR_CODES } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
+import type { LegalResearch, ResearchPassage } from "../law/research.ts";
+import { citableArticle } from "../law/library.ts";
 import { checkCitations, DecisionSchema, type CheckedCitation } from "./answer.ts";
 import { writeBarryBrief } from "./barry-brief.ts";
 import type { Screening } from "./guard.ts";
-import { recall, RECALL_MESSAGES } from "./memory.ts";
+import { recall } from "./memory.ts";
+import { templateCompletion } from '../drafts/template-document.ts';
 import { advancePlan, closePlan, showPlan } from "./plan.ts";
 import { attempt, createMeteredClient } from "./meter.ts";
 import { intakeOutcome, statusAfter, type Outcome } from "./outcome.ts";
@@ -35,6 +38,7 @@ export interface StepView {
 }
 
 export interface AskSummary {
+  sources?: { title: string; url?: string; scope?: string; reviewRequired: true }[];
   runId: string;
   answer: string;
   citations: CheckedCitation[];
@@ -49,6 +53,7 @@ export interface AskSummary {
 }
 
 export interface AskDeps extends PipelineDeps {
+  legalResearch?: LegalResearch;
   /** "Run Barry": the case moves to REVIEWING first and, after the answer, to the status code derives
    *  from the checks (intakeOutcome). A plain request never moves the case. */
   intake?: boolean;
@@ -80,7 +85,7 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
   }
 
   // Memory first: if it can't be read, nothing has been spent yet.
-  const memory = await store.loadMemory(caseId, RECALL_MESSAGES);
+  const memory = await store.loadMemory(caseId, 40);
   if (!memory.ok) return fail(`could not load the matter's memory: ${memory.error}`);
 
   const metered = createMeteredClient(config.pipeline, providers);
@@ -184,7 +189,7 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
   return summary;
 }
 
-type LoopResult = Pick<AskSummary, "answer" | "citations" | "stopped">;
+type LoopResult = Pick<AskSummary, "answer" | "citations" | "stopped" | "sources">;
 
 /** The tool-call budget: intake takes a whole case in, so it may have its own (config, never code). */
 function stepBudget(agent: AskDeps["config"]["pipeline"]["agent"], intake: boolean, qa: boolean): number {
@@ -206,7 +211,8 @@ async function loop(
   const maxSteps = stepBudget(deps.config.pipeline.agent, deps.intake === true, deps.qa);
   const groups = deps.toolGroups ?? TOOL_GROUPS;
   const byName = new Map(tools.map((t) => [t.name, t]));
-  const toolCtx = { workspace, config: deps.config, today: deps.today };
+  const researchCandidates = new Map<string, ResearchPassage>();
+  const toolCtx = { workspace, config: deps.config, today: deps.today, request, legalResearch: deps.legalResearch, researchCandidates };
   const titles = new Map(tools.map((t) => [t.name, t.title]));
   const { caseId, runId } = workspace.ids;
   // Live progress for the workspace: one append-only audit event per step. Best effort.
@@ -235,11 +241,20 @@ async function loop(
 
     const d = decision.value;
     if (d.type === "answer") {
+      const unreviewedResearch = d.citations.some((c) => c.kind === "article" && researchCandidates.has(c.article_id)
+        && !citableArticle(deps.config.library, c.article_id, deps.today).ok);
+      if (unreviewedResearch) {
+        if (left <= 0) return fail("Barry could not separate unreviewed research leads from legal citations within the step limit");
+        steps.push({ tool: INVALID, why: "", planStep: null, input: {}, result: { ok: false,
+          error: "Research candidates are not reviewed articles. Revise the answer: list only their titles, source URLs and review caveats. Do not summarize their legal requirements or put their IDs in citations. Cite only reviewed articles or document evidence." } });
+        continue;
+      }
       if (workspace.plan) {
         workspace.plan = closePlan(workspace.plan);
         artifacts.set("plan", { kind: "plan", plan: workspace.plan });
       }
-      return ok({ answer: d.text, citations: checkCitations(d.citations, workspace.state, deps.config.library, deps.today, workspace.transcripts), stopped: "answered" });
+      return ok({ answer: d.text, citations: checkCitations(d.citations, workspace.state, deps.config.library, deps.today, workspace.transcripts),
+        sources: [...researchCandidates.values()].map((p) => ({ title: p.title, url: p.url, scope: p.scope, reviewRequired: true as const })), stopped: "answered" });
     }
     if (workspace.plan) {
       workspace.plan = advancePlan(workspace.plan, d.plan_step);
@@ -259,9 +274,16 @@ async function loop(
       continue;
     }
     const out = await attempt(() => tool.run(input.data, toolCtx));
+    // Provider capacity won't improve by asking the model to repeat the same document tool.
+    if (!out.ok && out.code === LLM_ERROR_CODES.rateLimited) return out;
     if (out.ok && out.value.artifact) artifacts.set(out.value.artifact.kind, out.value.artifact);
     steps.push({ tool: d.tool, why: d.why, planStep: d.plan_step, input: d.input, result: out.ok ? { ok: true, output: out.value.output } : { ok: false, error: out.error } });
     await reportStep(steps[steps.length - 1]);
+    // Successful file creation is terminal: keep the artifact even when another model call would hit its rate limit.
+    if (out.ok && out.value.artifact?.kind === 'template_document') {
+      if (workspace.plan) {workspace.plan=closePlan(workspace.plan);artifacts.set('plan',{kind:'plan',plan:workspace.plan});}
+      return ok({answer:templateCompletion(out.value.artifact.document,request),citations:[],sources:[...researchCandidates.values()].map(p=>({title:p.title,url:p.url,scope:p.scope,reviewRequired:true as const})),stopped:'answered'});
+    }
     if (out.ok && out.value.artifact?.kind === "plan") await report("barry_plan", { plan: out.value.artifact.plan });
   }
 }

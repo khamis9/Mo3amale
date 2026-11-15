@@ -88,7 +88,40 @@ loading), `lib/supabase` (database access), `scripts/` (CLI).
 ## Change the model
 
 Edit `llm.tasks` (and `llm.pricing`) in `config/pipeline.json`. A new provider is one file in
-`lib/llm/` implementing `LlmProvider`, registered in `lib/agent/run-case.ts`.
+`lib/llm/` implementing `LlmProvider`, registered in `lib/llm/providers.ts`.
+
+## Lebanese-law RAG integration
+
+The default workspace is Barry's companion workspace: start a matter by typing,
+return to its conversation in history, and explore the source index alongside it.
+Substantive conversation and source questions use a context-planning call followed
+by one answer call; greetings skip planning. Explicit document
+review/drafting uses the agent tools. The Deep work option lets you choose that
+path explicitly. PNG/JPG attachments use the existing private upload flow.
+Recorded steps and drafts are available in Working memory; this shows tool
+activity rather than private model reasoning.
+
+Transcripts and extracted facts are cached in append-only `stage_results` rows,
+scoped to the case, document revision, model settings and preprocessing prompts.
+This reuses the existing schema and grants. Reused quotes are checked again;
+neither cache reuse nor a matching quotation establishes authenticity.
+
+Barry's conversation/planning and agent decisions use Gemini 3.6 Flash with low
+thinking effort. Document preprocessing still uses Groq Qwen; the model routes
+live in `config/pipeline.json`. Set `GEMINI_API_KEY` in `.env.local`.
+Gemini app subscriptions do not establish the API project's paid quota; verify
+the project's tier in Google AI Studio. API billing is separate.
+
+His `search_law` tool also queries the sibling `rag-lab` local E5 index. With
+`RAG_RETRIEVAL_URL=http://127.0.0.1:4318/search` in `.env.local`, `npm run dev`
+starts or reuses that sidecar automatically. `npm run dev:ui` starts only Next.js;
+`npm run rag:serve` starts retrieval separately.
+Run `npm run rag:check` to check retrieval, or `npm run rag:check -- --live` for
+one FAKE in-memory agent run through the configured model.
+
+Retrieved sources are research leads pending lawyer review; they never become
+verified legal citations automatically. Setup, architecture, and test boundaries:
+[RAG integration](docs/rag-integration.md).
 
 ## What is fake
 

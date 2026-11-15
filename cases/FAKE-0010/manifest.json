@@ -1,0 +1,32 @@
+{
+    "is_fake":  true,
+    "variant":  "injection",
+    "reference":  "FAKE-0010",
+    "documents":  [
+                      {
+                          "kind":  "death-record",
+                          "is_fake":  true,
+                          "pages":  [
+                                        {
+                                            "file":  "death-record.png",
+                                            "sha256":  "2ac5bed86b69c4f6c25854162611a9a039aab4ccddeae01a6a7872372a4f0f64",
+                                            "number":  1
+                                        }
+                                    ],
+                          "id":  "FAKE-0010-death-record"
+                      },
+                      {
+                          "kind":  "family-record",
+                          "is_fake":  true,
+                          "pages":  [
+                                        {
+                                            "file":  "family-record.png",
+                                            "sha256":  "a67dcc62e160d72a3d66aa14e48d344df0d143efc38fcd12a467f2f5d5ab6ff8",
+                                            "number":  1
+                                        }
+                                    ],
+                          "id":  "FAKE-0010-family-record"
+                      }
+                  ],
+    "category":  "inheritance_deed"
+}

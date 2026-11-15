@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { draftPaper } from '../../../lib/agent/tools/drafting.ts';
+import { createWorkspace } from '../../../lib/agent/workspace.ts';
+import { createMemoryStore } from '../../../lib/agent/store.ts';
+import { fakeCase, fakeCtx } from './helpers.mts';
+import { askBarry } from '../../../lib/agent/loop.ts';
+import { createFakeProvider } from '../../../lib/llm/fake.ts';
+import { ok } from '../../../lib/result.ts';
+const caseId='00000000-0000-4000-8000-000000000001',runId='00000000-0000-4000-8000-000000000002';
+test('supplied PDF drafting reuses conversation and current request without classification, scans or approvals',async()=>{
+  const record=fakeCase({id:caseId});
+  const store=createMemoryStore({case:record,documents:[]});
+  const {ctx}=fakeCtx(()=>{throw new Error('No extra model calls for PDF rendering');});
+  const workspace=createWorkspace({case:record,documents:[],results:{}},ctx,store,{caseId,runId},{messages:[{role:'lawyer',body:'Company name: FAKE Cedar',createdAt:'',detail:{}}],items:[]});
+  workspace.ensure=async()=>{throw new Error('PDF template must not require classification');};
+  const input=draftPaper.input.parse({template_id:'company_registration',scope_confirmed:true,fields:[{field:'company_name',value:'FAKE Cedar',source:'user',quote:'Company name: FAKE Cedar'},{field:'company_activity',value:'FAKE consulting',source:'user',quote:'Activity: FAKE consulting'}]});
+  const result=await draftPaper.run(input,{workspace,config:ctx.config,today:'2026-11-15',request:'Prepare the Beirut company registration application. Activity: FAKE consulting'});
+  assert.ok(result.ok,result.ok?'':result.error);
+  assert.equal(result.value.artifact?.kind,'template_document');
+  if(result.value.artifact?.kind!=='template_document') return;
+  const draft=result.value.artifact.document;
+  assert.equal(draft.fields.find(f=>f.key==='company_name')?.value,'FAKE Cedar');
+  assert.equal(draft.fields.find(f=>f.key==='company_activity')?.value,'FAKE consulting');
+  assert.equal(draft.fields.find(f=>f.key==='capital_and_contributions')?.value,null);
+  assert.equal(store.approvals.length,0);assert.equal(store.statusChanges.length,0);
+});
+test('file creation finishes in one model call and persists downloadable JSON in the conversation',async()=>{
+  const record=fakeCase({id:caseId}),store=createMemoryStore({case:record,documents:[]});
+  const {ctx}=fakeCtx(()=>{throw new Error('unused');});
+  store.startRun=async(_id,modelLabel)=>{store.runs.push({id:runId,modelLabel,totals:null});return ok(runId);};
+  let calls=0;
+  const result=await askBarry(caseId,'Prepare the Beirut company registration application. Company name: FAKE Cedar',{config:ctx.config,store,providers:[createFakeProvider(()=>{
+    calls++;assert.equal(calls,1,'No post-draft model call');
+    return JSON.stringify({type:'tool',tool:'draft_paper',why:'Prepare supplied form',input:{template_id:'company_registration',scope_confirmed:true,fields:[{field:'company_name',value:'FAKE Cedar',quote:'Company name: FAKE Cedar',source:'user'}]}});
+  })]});
+  assert.ok(result.ok,result.ok?'':result.error);
+  assert.equal(calls,1);assert.match(result.value.answer,/editable PDF and structured JSON/);
+  assert.equal(result.value.artifacts[0].kind,'template_document');
+  assert.deepEqual(store.messages.at(-1)?.detail.artifacts,result.value.artifacts);
+  assert.equal(store.runs[0].totals?.status,'review_required');
+});

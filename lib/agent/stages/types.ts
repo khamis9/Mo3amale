@@ -17,6 +17,7 @@ export interface CaseRecord {
 }
 
 export interface DocumentRecord {
+  sha256?: string | null;
   id: string;
   kind: string;
   fileName: string | null;
