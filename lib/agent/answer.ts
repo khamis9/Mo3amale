@@ -21,6 +21,7 @@ export const DecisionSchema = z.discriminatedUnion("type", [
       tool: z.string().min(1),
       input: z.record(z.string(), z.unknown()).default({}),
       why: z.string().max(300).default(""),
+      plan_step: z.number().int().min(1).max(10).nullable().default(null), // which step of the plan this call serves
     })
     .strict(),
   z

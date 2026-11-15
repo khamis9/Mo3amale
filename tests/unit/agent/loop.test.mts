@@ -219,6 +219,29 @@ test("older tool results shrink in the prompt; the latest two stay whole", async
   assert.match(last, /"3:x{3000}"/);
 });
 
+test("a plan is made, followed by plan_step, closed with the answer, and reported live", async () => {
+  const step = (name: string, input: Record<string, unknown>, planStep: number | null) =>
+    JSON.stringify({ type: "tool", tool: name, input, why: "FAKE", plan_step: planStep });
+  const { store, ask, agentCalls } = setup([
+    step("make_plan", { goal: "FAKE: prepare the filing", steps: ["Look at the case", "Read the death record", "Draft"] }, null),
+    step("case_overview", {}, 1),
+    step("read_document", { document_id: "d1" }, 2),
+    answer("Ready for your review."),
+  ]);
+  const r = await ask("Prepare everything to file");
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  const plan = r.value.artifacts.find((a) => a.kind === "plan");
+  assert.ok(plan?.kind === "plan");
+  assert.deepEqual(plan.plan.steps.map((s) => s.status), ["done", "done", "not_done"]); // never drafted
+  assert.deepEqual(r.value.steps.map((s) => s.planStep), [null, 1, 2]);
+  assert.match(agentCalls()[3].prompt, /2\. \[doing\] Read the death record/);
+
+  // Live progress: one barry_step event per step, and the plan as it moved.
+  const live = store.audits.filter((a) => a.eventType === "barry_step").map((a) => [a.detail.n, a.detail.title, a.detail.runId]);
+  assert.deepEqual(live, [[1, "Made a plan", r.value.runId], [2, "Looked at the case", r.value.runId], [3, "Read a document in full", r.value.runId]]);
+  assert.ok(store.audits.filter((a) => a.eventType === "barry_plan").length >= 3);
+});
+
 test("Barry has no tool that sends, approves or completes anything", () => {
   for (const t of TOOLS) assert.doesNotMatch(t.name, /send|approve|complete|execute|archive|pay/);
 });

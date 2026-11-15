@@ -10,6 +10,7 @@ import type { Checklist } from "./checklist.ts";
 import type { DocFact } from "./facts.ts";
 import { buildTranscribePrompt, TRANSCRIBE_SYSTEM } from "./prompts.ts";
 import type { MatterMemory, MemoryItem } from "./memory.ts";
+import type { Plan } from "./plan.ts";
 import { storeStageEffects } from "./stage-effects.ts";
 import { briefStage } from "./stages/brief.ts";
 import { checkStage } from "./stages/check.ts";
@@ -68,6 +69,8 @@ export interface Workspace {
   state: CaseState;
   /** The model and files of this run, for tools that call the model themselves. */
   ctx: RunContext;
+  /** The case and run this workspace belongs to. */
+  ids: RunIds;
   /** Full document texts read during this run, by document id. */
   transcripts: Map<string, string>;
   /** A document's full text, transcribed by the model at most once per run. */
@@ -76,6 +79,8 @@ export interface Workspace {
   facts: Map<string, DocFact[]>;
   /** Barry's own checklist for this matter, once he has built one. */
   checklist: Checklist | null;
+  /** Barry's plan for this request, if he made one. */
+  plan: Plan | null;
   /** The matter's earlier conversation and remembered items (loaded before the run). */
   memory: MatterMemory;
   /** Saves one remembered item for this matter and adds it to memory. */
@@ -92,9 +97,11 @@ export function createWorkspace(state: CaseState, ctx: RunContext, store: CaseSt
   const ws: Workspace = {
     state,
     ctx,
+    ids,
     transcripts: new Map(),
     facts: new Map(),
     checklist: null,
+    plan: null,
     async transcribe(documentId) {
       const cached = ws.transcripts.get(documentId);
       if (cached !== undefined) return ok(cached);

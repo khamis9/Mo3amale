@@ -8,6 +8,7 @@ import { LLM_ERROR_CODES } from "../llm/types.ts";
 import { fail, ok, type Result } from "../result.ts";
 import { checkCitations, DecisionSchema, type CheckedCitation } from "./answer.ts";
 import { recall, RECALL_MESSAGES } from "./memory.ts";
+import { advancePlan, closePlan, showPlan } from "./plan.ts";
 import { attempt, createMeteredClient } from "./meter.ts";
 import { RUNNABLE_STATUSES, type PipelineDeps } from "./pipeline.ts";
 import { AGENT_SYSTEM, buildAgentPrompt, type AgentStep } from "./prompts.ts";
@@ -23,6 +24,7 @@ export const MAX_REQUEST_CHARS = 4000;
 export interface StepView {
   tool: string;
   title: string;
+  planStep: number | null;
   why: string;
   ok: boolean;
   error: string | null;
@@ -94,6 +96,7 @@ export async function askBarry(caseId: string, request: string, deps: AskDeps): 
         steps: steps.map((s) => ({
           tool: s.tool,
           title: titles.get(s.tool) ?? s.tool,
+          planStep: s.planStep,
           why: s.why,
           ok: s.result.ok,
           error: s.result.ok ? null : s.result.error,
@@ -162,12 +165,20 @@ async function loop(
   const maxSteps = deps.config.pipeline.agent.max_steps;
   const byName = new Map(tools.map((t) => [t.name, t]));
   const toolCtx = { workspace, config: deps.config, today: deps.today };
+  const titles = new Map(tools.map((t) => [t.name, t.title]));
+  const { caseId, runId } = workspace.ids;
+  // Live progress for the workspace: one append-only audit event per step. Best effort.
+  const report = async (eventType: "barry_step" | "barry_plan", detail: Record<string, unknown>) => {
+    await attempt(() => deps.store.audit(caseId, eventType, { runId, ...detail }));
+  };
+  const reportStep = (s: AgentStep) =>
+    report("barry_step", { n: steps.length, tool: s.tool, title: titles.get(s.tool) ?? s.tool, why: s.why, ok: s.result.ok, planStep: s.planStep });
 
   for (let used = 0; ; ) {
     const left = maxSteps - used;
     const decision = await generateJson(
       client,
-      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, recall(workspace.memory), [...tools], steps, left) },
+      { task: "agent", system: AGENT_SYSTEM, prompt: buildAgentPrompt(request, recall(workspace.memory), showPlan(workspace.plan), [...tools], steps, left) },
       DecisionSchema,
     );
     if (!decision.ok && decision.code !== LLM_ERROR_CODES.badAnswer) return decision; // outage, refusal, truncation
@@ -176,27 +187,39 @@ async function loop(
     }
     used++;
     if (!decision.ok) {
-      steps.push({ tool: INVALID, why: "", input: {}, result: { ok: false, error: `${decision.error}. Answer with one JSON object in the required shape.` } });
+      steps.push({ tool: INVALID, why: "", planStep: null, input: {}, result: { ok: false, error: `${decision.error}. Answer with one JSON object in the required shape.` } });
       continue;
     }
 
     const d = decision.value;
     if (d.type === "answer") {
+      if (workspace.plan) {
+        workspace.plan = closePlan(workspace.plan);
+        artifacts.set("plan", { kind: "plan", plan: workspace.plan });
+      }
       return ok({ answer: d.text, citations: checkCitations(d.citations, workspace.state, deps.config.library, deps.today, workspace.transcripts), stopped: "answered" });
+    }
+    if (workspace.plan) {
+      workspace.plan = advancePlan(workspace.plan, d.plan_step);
+      await report("barry_plan", { plan: workspace.plan });
     }
     const tool = byName.get(d.tool);
     if (!tool) {
-      steps.push({ tool: d.tool, why: d.why, input: d.input, result: { ok: false, error: `no tool "${d.tool}". Tools: ${[...byName.keys()].join(", ")}` } });
+      steps.push({ tool: d.tool, why: d.why, planStep: d.plan_step, input: d.input, result: { ok: false, error: `no tool "${d.tool}". Tools: ${[...byName.keys()].join(", ")}` } });
+      await reportStep(steps[steps.length - 1]);
       continue;
     }
     const input = tool.input.safeParse(d.input);
     if (!input.success) {
       const issues = input.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ");
-      steps.push({ tool: d.tool, why: d.why, input: d.input, result: { ok: false, error: `bad input (${issues}). Example: ${JSON.stringify(tool.inputExample)}` } });
+      steps.push({ tool: d.tool, why: d.why, planStep: d.plan_step, input: d.input, result: { ok: false, error: `bad input (${issues}). Example: ${JSON.stringify(tool.inputExample)}` } });
+      await reportStep(steps[steps.length - 1]);
       continue;
     }
     const out = await attempt(() => tool.run(input.data, toolCtx));
     if (out.ok && out.value.artifact) artifacts.set(out.value.artifact.kind, out.value.artifact);
-    steps.push({ tool: d.tool, why: d.why, input: d.input, result: out.ok ? { ok: true, output: out.value.output } : { ok: false, error: out.error } });
+    steps.push({ tool: d.tool, why: d.why, planStep: d.plan_step, input: d.input, result: out.ok ? { ok: true, output: out.value.output } : { ok: false, error: out.error } });
+    await reportStep(steps[steps.length - 1]);
+    if (out.ok && out.value.artifact?.kind === "plan") await report("barry_plan", { plan: out.value.artifact.plan });
   }
 }

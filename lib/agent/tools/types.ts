@@ -8,6 +8,7 @@ import type { Paper } from "../../drafts/paper.ts";
 import type { CheckedCitation } from "../answer.ts";
 import type { Checklist } from "../checklist.ts";
 import type { RedlineEdit } from "../drafting.ts";
+import type { Plan } from "../plan.ts";
 import type { Workspace } from "../workspace.ts";
 import type { LoadedConfig, Mo3amleConfig } from "../../config/schema.ts";
 import type { Result } from "../../result.ts";
@@ -22,6 +23,7 @@ export interface ToolContext {
 export type Artifact =
   | { kind: "paper"; paper: Paper }
   | { kind: "checklist"; checklist: Checklist }
+  | { kind: "plan"; plan: Plan }
   | { kind: "memo"; title: string; sections: { heading: string; text: string }[]; citations: CheckedCitation[] }
   | { kind: "redline"; documentId: string; document: string; edits: RedlineEdit[] }
   | { kind: "playbook_proposal"; file: string; playbook: Mo3amleConfig; leftOut: string[] }

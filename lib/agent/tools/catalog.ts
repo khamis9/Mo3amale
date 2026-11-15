@@ -9,11 +9,13 @@ import { compareDocuments, extractFacts, findInDocuments } from "./facts.ts";
 import { draftClientRequest, draftDocument, draftPaper, redline, writeBrief, writeMemo } from "./drafting.ts";
 import { proposePlaybook } from "./knowledge.ts";
 import { caseOverview, getTimeline, remember } from "./matter.ts";
+import { makePlanTool } from "./planning.ts";
 import { searchLaw } from "./research.ts";
 import type { Tool } from "./types.ts";
 
 /** Every tool Barry may call. Order is the order the model sees them in. */
 export const TOOLS: readonly Tool[] = [
+  makePlanTool,
   caseOverview,
   getTimeline,
   remember,
