@@ -1,0 +1,16 @@
+FAKE - SYNTHETIC TEST DOCUMENT
+NOT AN OFFICIAL RECORD
+
+Reference: FAKE-0011
+Document kind: family-record (family civil status extract)
+
+Head of family: FAKE Georges Khoury (deceased)
+Registry identifier: FAKE-REG-011 (Achrafieh)
+Spouse: FAKE Mona Haddad
+Child: FAKE Elie Khoury, born 1994-05-11
+Child: FAKE Nadine Khoury, born 1997-09-23
+Child: FAKE Karim Khoury, born 2010-01-15
+Applicant name: FAKE Elie Khoury
+
+All names and identifiers on this page are invented.
+Page 1 - FAKE fixture. No signatures or seals.
